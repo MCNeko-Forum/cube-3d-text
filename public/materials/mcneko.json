@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "material": {
+    "front": {
+      "mode": "color",
+      "color": "#ffffff"
+    },
+    "back": {
+      "mode": "color",
+      "color": "#ffffff"
+    },
+    "up": {
+      "mode": "color",
+      "color": "#fe6200"
+    },
+    "down": {
+      "mode": "color",
+      "color": "#fe6200"
+    },
+    "left": {
+      "mode": "color",
+      "color": "#fe6200"
+    },
+    "right": {
+      "mode": "color",
+      "color": "#fe6200"
+    },
+    "outline": {
+      "mode": "color",
+      "color": "#fe6200"
+    }
+  }
+}

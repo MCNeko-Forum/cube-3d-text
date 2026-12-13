@@ -1,0 +1,33 @@
+/* 界面像素字体：首次 3D 文字渲染完成后再加载，避免和 3D 字体抢首屏带宽。 */
+@font-face {
+  font-family: 'FusionPixelJA';
+  src: url('https://cdn.jsdmirror.com/gh/nkqa/homepage@main/static/fonts/fusion-pixel-12px-proportional-ja.ttf.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'FusionPixelHans';
+  src: url('https://cdn.jsdmirror.com/gh/nkqa/homepage@main/static/fonts/fusion-pixel-12px-proportional-zh_hans.otf.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'FusionPixelHant';
+  src: url('https://cdn.jsdmirror.com/gh/nkqa/homepage@main/static/fonts/fusion-pixel-12px-proportional-zh_hant.otf.woff2') format('woff2');
+  font-display: swap;
+}
+
+/* 回退字体：主字体缺字时补全汉字与假名 */
+@font-face {
+  font-family: 'FusionFallbackJA';
+  src: url('https://cdn.jsdmirror.com/gh/nkqa/homepage@main/static/fonts/Unifont-JP.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'FusionFallbackHans';
+  src: url('https://cdn.jsdmirror.com/gh/nkqa/homepage@main/static/fonts/Unifont-T.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'FusionFallbackHant';
+  src: url('https://cdn.jsdmirror.com/gh/nkqa/homepage@main/static/fonts/Unifont.woff2') format('woff2');
+  font-display: swap;
+}

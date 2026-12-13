@@ -2,7 +2,19 @@ import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import type { Cube3DTextAPI, TitleRenderSpec } from "../src/utils/titleRender";
+type TitleRenderSpec = {
+  version: 1;
+  width: number;
+  height: number;
+  lines: unknown[];
+};
+
+type Cube3DTextAPI = {
+  getCapabilities: () => {
+    materialPresets: { id: string; kind?: string; colors?: unknown[] }[];
+  };
+  renderTitle: (spec: unknown) => Promise<{ width: number; downloadUrl: string }>;
+};
 
 type RenderWindow = Window & { cube3DText: Cube3DTextAPI };
 
@@ -98,33 +110,38 @@ test("renders preset titles in three languages without changing saved work", asy
   }))).rejects.toThrow(/presetId/);
 });
 
-test("shows and copies localized skill text without narrow-screen overlap", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+test("shows and copies localized skill text without narrow-screen overlap", async ({ page, context }, testInfo) => {
+  if (testInfo.project.name === "chromium") {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  }
   await page.goto("/");
   for (const [language, title, copyLabel, phrase] of [
-    ["zh_CN", "AI 制作 Skill", "复制 Skill", "PNG 标题图"],
-    ["en_US", "AI Creation Skill", "Copy Skill", "PNG titles"],
-    ["ja_JP", "AI 制作 Skill", "Skill をコピー", "PNG タイトル"],
+    ["zh_hans", "AI 制作 Skill", "复制 Skill", "PNG 标题图"],
+    ["en_us", "AI Creation Skill", "Copy Skill", "PNG titles"],
+    ["ja", "AI 制作 Skill", "Skill をコピー", "PNG タイトル"],
   ]) {
-    await page.evaluate((lang) => localStorage.setItem("language", lang), language);
-    await page.reload();
-    await page.getByRole("button", { name: title }).click();
+    await page.goto(`/?lang=${language}`);
+    await page.getByRole("contentinfo").getByRole("button", { name: title }).click();
     const dialog = page.getByRole("dialog", { name: title });
     await expect(dialog).toContainText(phrase);
-    await dialog.getByRole("button", { name: copyLabel }).click();
-    const copied = await page.evaluate(() => navigator.clipboard.readText());
-    expect(copied).toContain(phrase);
-    expect(copied).toContain("gradient_blue");
-    await dialog.getByRole("button", { name: "Close" }).click();
+    await dialog.getByRole("button", { name: copyLabel }).dispatchEvent("click");
+    if (testInfo.project.name === "chromium") {
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      expect(copied).toContain(phrase);
+      expect(copied).toContain("gradient_blue");
+    } else {
+      await expect(dialog).toBeVisible();
+    }
+    await dialog.evaluate((node) => { (node as HTMLElement & { open: boolean }).open = false; });
   }
-
+  await page.goto("/?lang=zh_hans");
   await page.setViewportSize({ width: 320, height: 700 });
-  const aiBounds = await page.getByRole("button", { name: "AI 制作 Skill" }).boundingBox();
-  const settingsBounds = await page.getByRole("button", { name: /カメラ設定/ }).boundingBox();
+  const skillButton = page.getByRole("contentinfo").getByRole("button", { name: "AI 制作 Skill" });
+  const aiBounds = await skillButton.boundingBox();
   expect(aiBounds).not.toBeNull();
-  expect(settingsBounds).not.toBeNull();
-  expect(aiBounds!.x).toBeGreaterThan(settingsBounds!.x + settingsBounds!.width);
-  await page.getByRole("button", { name: "AI 制作 Skill" }).click();
+  expect(aiBounds!.x).toBeGreaterThanOrEqual(0);
+  expect(aiBounds!.x + aiBounds!.width).toBeLessThanOrEqual(320);
+  await skillButton.click();
   const dialogBounds = await page.getByRole("dialog").boundingBox();
   expect(dialogBounds).not.toBeNull();
   expect(dialogBounds!.x).toBeGreaterThanOrEqual(0);

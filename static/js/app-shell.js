@@ -1,0 +1,778 @@
+import { appStore } from './core/store.js';
+import { appEvents } from './core/events.js';
+import { materialLoader } from './core/material-loader.js';
+import { materialGradientMediumYellow, materialGradientLightBlue } from './core/preset-materials.js';
+import { WORKSPACE_PRESETS, buildPresetTexts, loadPresetMaterial } from './core/presets.js';
+import {
+  exportWorkspace,
+  importWorkspaceFromFile,
+  loadWorkspaceFromLocalStorage,
+  saveWorkspaceToLocalStorage,
+} from './core/workspace.js';
+import { loadSkillDocs } from './core/skill-docs.js';
+import { builtinFontsMap, builtinFontsTextureYOffset } from './scene/fonts.js';
+import { remoteFontsMap } from './scene/remote-fonts.js';
+
+const CJK_FONT_ID = 'Fusion Pixel 10px';
+const LATIN_FONT_ID = 'Minecraft Ten';
+const LANGUAGE_DEFAULT_FONT_IDS = {
+  zh_hans: CJK_FONT_ID, zh_meme: CJK_FONT_ID, zh_hant: CJK_FONT_ID,
+  yue: CJK_FONT_ID, lzh: CJK_FONT_ID, lzh_hans: CJK_FONT_ID,
+  ja: CJK_FONT_ID, ko: CJK_FONT_ID,
+  en_us: LATIN_FONT_ID, ru: LATIN_FONT_ID, id: LATIN_FONT_ID,
+};
+const CAMERA_STORAGE_KEY = 'cameraOptions';
+const CAMERA_DEFAULTS = { fov: 75, cameraType: 'perspective', zoom: 1, userZoomFactor: 1 };
+const OUTPUT_FORMATS = ['json', 'glb', 'gltf', 'obj', 'stl'];
+
+const query = selector => document.querySelector(selector);
+const lang = (key, params, language = controller.language) => window.cubeApp?.gLang?.(key, params, language) ?? key;
+const message = {
+  success: text => window.cubeApp?.message?.success?.(text),
+  error: text => window.cubeApp?.message?.error?.(text),
+  warning: text => window.cubeApp?.message?.warning?.(text),
+};
+const defaultFontFor = language => LANGUAGE_DEFAULT_FONT_IDS[language] ?? LATIN_FONT_ID;
+const clone = value => JSON.parse(JSON.stringify(value));
+const element = (tag, className, text) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const setI18nText = (node, key) => {
+  node.setAttribute('data-i18n', key);
+  node.textContent = lang(key);
+  return node;
+};
+
+function makeTextOptions(index) {
+  return {
+    size: index === 0 ? 10 : 5,
+    depth: index === 0 ? 5 : 3,
+    x: 0, y: index === 0 ? 8 : -4, z: 0,
+    rotY: 0, rotX: 0, rotZ: 0,
+    materials: index === 0 ? clone(materialGradientMediumYellow) : clone(materialGradientLightBlue),
+    outlineWidth: index === 0 ? 0.4 : 0.5,
+    letterSpacing: index === 0 ? 1 : 1.5,
+    spacingWidth: 0.2,
+  };
+}
+
+function buildDefaultTexts(language = controller.language) {
+  return [0, 1].map(index => ({
+    content: lang(index === 0 ? 'defaultText1' : 'defaultText2', undefined, language),
+    opts: makeTextOptions(index),
+    position: [0, 0, 0],
+    rotation: [0, 0, 0],
+  }));
+}
+
+function readCameraOptions() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(CAMERA_STORAGE_KEY) || 'null');
+    return stored && typeof stored === 'object' ? { ...CAMERA_DEFAULTS, ...stored } : { ...CAMERA_DEFAULTS };
+  } catch {
+    return { ...CAMERA_DEFAULTS };
+  }
+}
+
+function getCustomFonts() {
+  try {
+    const stored = JSON.parse(localStorage.getItem('customFonts') || '{}');
+    return stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+  } catch {
+    return {};
+  }
+}
+
+function allFonts() {
+  return { ...builtinFontsMap, ...remoteFontsMap, ...getCustomFonts() };
+}
+
+function normalizeWorkspaceData(data) {
+  if (!data || !Array.isArray(data.texts)) return null;
+  return {
+    fontId: typeof data.fontId === 'string' ? data.fontId : defaultFontFor(controller.language),
+    texts: data.texts.map(text => ({
+      content: text.content,
+      ...(text.fontId ? { fontId: text.fontId } : {}),
+      opts: text.opts,
+      position: text.position || [0, 0, 0],
+      rotation: text.rotation || [0, 0, 0],
+    })),
+  };
+}
+
+function saveWorkspace(workspace) {
+  try {
+    saveWorkspaceToLocalStorage(workspace, window.cubeApp.message);
+    localStorage.setItem(CAMERA_STORAGE_KEY, JSON.stringify(controller.cameraOptions));
+  } catch { /* ignore quota and privacy errors */ }
+}
+
+const controller = {
+  texts: [],
+  language: window.cubeApp?.getLanguage?.() || 'zh_hans',
+  cameraOptions: readCameraOptions(),
+  globalFontId: defaultFontFor(window.cubeApp?.getLanguage?.() || 'zh_hans'),
+  selectedIndex: 0,
+  dirty: false,
+  fontDirty: false,
+  lastDefaultLanguage: window.cubeApp?.getLanguage?.() || 'zh_hans',
+  scene: null,
+  settingsHandle: null,
+  cameraHandle: null,
+  renderOverlayHidden: false,
+  skillDocs: {},
+  applyingPresetId: null,
+  activePresetId: null,
+  renderOverlay: null,
+  autosaveReady: false,
+  lastWorkshop: null,
+  saveTimer: 0,
+  materialState: materialLoader.getState(),
+  renderMode: new URLSearchParams(location.search).get('mode') === 'render',
+};
+
+function effectiveTexts() {
+  const fonts = allFonts();
+  let changed = false;
+  const normalized = controller.texts.map(text => {
+    if (!text.fontId || fonts[text.fontId]) return text;
+    changed = true;
+    const copy = { ...text };
+    delete copy.fontId;
+    return copy;
+  });
+  return changed ? normalized : controller.texts;
+}
+
+function effectiveFontId() {
+  return allFonts()[controller.globalFontId] ? controller.globalFontId : defaultFontFor(controller.language);
+}
+
+function syncStore() {
+  appStore.setState({
+    texts: effectiveTexts(),
+    globalFontId: effectiveFontId(),
+    cameraOptions: controller.cameraOptions,
+  });
+}
+
+function scheduleSave() {
+  if (controller.renderMode || !controller.autosaveReady) return;
+  clearTimeout(controller.saveTimer);
+  controller.saveTimer = setTimeout(() => {
+    saveWorkspace({ fontId: effectiveFontId(), texts: effectiveTexts() });
+  }, 250);
+}
+
+async function pushTexts() {
+  if (controller.renderMode) return;
+  syncStore();
+  scheduleSave();
+  let overlay = controller.renderOverlay || query('#canvas-rendering');
+  if (!overlay || !overlay.isConnected) {
+    const host = query('#canvas-host');
+    overlay = element('div', 'canvas-rendering');
+    overlay.id = 'canvas-rendering';
+    overlay.setAttribute('role', 'status');
+    overlay.setAttribute('aria-live', 'polite');
+    overlay.append(element('span', 'canvas-rendering-spinner'));
+    overlay.append(element('span', '', lang('rendering')));
+    host?.parentElement?.append(overlay);
+  }
+  controller.renderOverlay = overlay;
+  overlay.hidden = false;
+  try {
+    await controller.scene?.setTexts(effectiveTexts(), effectiveFontId(), {
+      globalTextureYOffset: builtinFontsTextureYOffset[effectiveFontId()] ?? 0,
+      onUnsupportedChars(chars) {
+        message.warning(lang('customFont.unsupportedChars', { chars: chars.join(' ') }));
+      },
+      onLoadingChange(loading) {
+        overlay.hidden = !loading;
+        if (!loading && overlay.isConnected) overlay.remove();
+        if (!loading && controller.renderOverlay === overlay) controller.renderOverlay = null;
+        controller.renderOverlayHidden = !loading;
+      },
+    });
+  } catch (error) {
+    console.error('[cube-shell] 文字渲染失败', error);
+    overlay.hidden = true;
+    if (overlay.isConnected) overlay.remove();
+    if (controller.renderOverlay === overlay) controller.renderOverlay = null;
+    controller.renderOverlayHidden = true;
+  }
+}
+
+function updatePanelState() {
+  const text = controller.texts[controller.selectedIndex];
+  if (!text) return;
+  controller.settingsHandle?.setState?.({
+    text: text.content,
+    textOptions: text.opts,
+    fontId: text.fontId ?? null,
+    globalFontId: effectiveFontId(),
+    fontsMap: allFonts(),
+    materials: text.opts?.materials,
+    materialCollections: controller.materialState.collections,
+    loadedMaterials: controller.materialState.loadedMaterials,
+    materialsLoading: controller.materialState.isLoading,
+    materialsError: controller.materialState.error,
+  });
+}
+
+function renderTabs() {
+  const tabs = query('#mobile-tabs');
+  if (!tabs) return;
+  const activeKey = controller.selectedIndex + 1;
+  const key = String(activeKey);
+  tabs.replaceChildren();
+  controller.texts.forEach((text, index) => {
+    const tab = element('mdui-tab', null);
+    tab.setAttribute('value', String(index + 1));
+    const label = element('span', 'tab-label');
+    if (text.content) label.textContent = text.content;
+    else label.textContent = lang('textPanelTitle');
+    tab.append(label);
+    tabs.append(tab);
+  });
+  const add = element('mdui-tab', 'tab-add-text');
+  add.setAttribute('value', 'add');
+  setI18nText(add, 'addTextShort');
+  tabs.append(add);
+  controller.texts.forEach((_, index) => {
+    const panel = element('mdui-tab-panel');
+    panel.setAttribute('slot', 'panel');
+    panel.setAttribute('value', String(index + 1));
+    panel.id = `text-panel-${index + 1}`;
+    tabs.append(panel);
+  });
+  const addPanel = element('mdui-tab-panel');
+  addPanel.setAttribute('slot', 'panel');
+  addPanel.setAttribute('value', 'add');
+  addPanel.id = 'text-panel-add';
+  tabs.append(addPanel);
+  tabs.value = key;
+}
+
+function renderCameraState() {
+  const root = query('.native-camera-settings');
+  if (!root) return;
+  const orthographic = (controller.cameraOptions.fov ?? 75) === 0;
+  root.querySelectorAll('[data-i18n="orthographic"],[data-i18n="perspective"]').forEach(node => {
+    const key = orthographic ? 'orthographic' : 'perspective';
+    node.setAttribute('data-i18n', key);
+    node.textContent = lang(key);
+  });
+}
+
+function refreshAll() {
+  renderTabs();
+  pushTexts();
+  updatePanelState();
+  renderCameraState();
+}
+
+function selectText(index) {
+  if (index < 0 || index >= controller.texts.length) return;
+  if (controller.selectedIndex === index) {
+    updatePanelState();
+    return;
+  }
+  controller.selectedIndex = index;
+  updatePanelState();
+}
+
+function addText() {
+  const nextIndex = controller.texts.length;
+  const opts = makeTextOptions(1);
+  // 与原版一致：新文字按已有数量向下错开，保证各自独占一行。
+  opts.y = nextIndex * -6;
+  controller.texts.push({
+    content: 'New Text',
+    opts,
+    position: [0, 0, 0],
+    rotation: [0, 0, 0],
+  });
+  controller.dirty = true;
+  controller.selectedIndex = nextIndex;
+  refreshAll();
+}
+
+function removeCurrentText() {
+  if (controller.texts.length === 0) return;
+  controller.texts.splice(controller.selectedIndex, 1);
+  controller.dirty = true;
+  if (controller.texts.length === 0) {
+    controller.texts.push({ content: '', opts: makeTextOptions(0), position: [0, 0, 0], rotation: [0, 0, 0] });
+    controller.selectedIndex = 0;
+  } else {
+    controller.selectedIndex = Math.min(controller.selectedIndex, controller.texts.length - 1);
+  }
+  refreshAll();
+}
+
+function setupTabs() {
+  const tabs = query('#mobile-tabs');
+  tabs?.addEventListener('change', event => {
+    if (event.target !== tabs) return;
+    const value = String(tabs.value);
+    if (value === 'add') {
+      addText();
+      return;
+    }
+    const index = Number(value) - 1;
+    if (Number.isInteger(index)) selectText(index);
+  });
+
+  const openDeleteDialog = () => {
+    const dialog = query('#delete-dialog');
+    if (dialog && !dialog.open) dialog.open = true;
+  };
+
+  query('#delete-text-button')?.addEventListener('click', openDeleteDialog);
+  query('#delete-cancel-button')?.addEventListener('click', () => {
+    const dialog = query('#delete-dialog');
+    if (dialog) dialog.open = false;
+  });
+  query('#delete-confirm-button')?.addEventListener('click', () => {
+    const dialog = query('#delete-dialog');
+    if (dialog) dialog.open = false;
+    removeCurrentText();
+  });
+}
+
+async function setupSettingsPanel() {
+  const host = query('#text-settings-host');
+  if (host) host.classList.add('native-text-settings');
+  if (!host || !window.cubePanelApi?.mountTextSettingsPanel) return;
+  const text = controller.texts[controller.selectedIndex];
+  if (!text) return;
+  controller.settingsHandle = await window.cubePanelApi.mountTextSettingsPanel(host, {
+    text: text.content,
+    textOptions: text.opts,
+    fontId: text.fontId,
+    globalFontId: effectiveFontId(),
+    fontsMap: allFonts(),
+    showUploadButton: false,
+    onTextChange(next) {
+      const current = controller.texts[controller.selectedIndex];
+      if (!current || current.content === next) return;
+      current.content = next;
+      controller.dirty = true;
+      controller.activePresetId = null;
+      renderTabs();
+      pushTexts();
+      scheduleSave();
+    },
+    onTextOptionsChange(next) {
+      const current = controller.texts[controller.selectedIndex];
+      if (!current) return;
+      current.opts = next;
+      controller.dirty = true;
+      controller.activePresetId = null;
+      controller.settingsHandle?.setState?.({ materials: next.materials, overlay: next.overlay });
+      const buttonIndex = next.overlay === undefined || next.overlay === null
+        ? 0
+        : (['overlay.highlightTop', 'overlay.highlightBottom', 'overlay.highlightTopBottom', 'overlay.highlightInnerStroke', 'overlay.highlightInnerHighlight', 'overlay.highlightShine', 'overlay.highlightGlass'].indexOf(next.overlay?.name || next.overlay) + 1);
+      if (buttonIndex >= 0) {
+        [...document.querySelectorAll('.overlay-grid mdui-button')].forEach((button, index) => {
+          button.setAttribute('variant', index === buttonIndex ? 'filled' : 'outlined');
+        });
+      }
+      pushTexts();
+      scheduleSave();
+    },
+    onFontChange(next) {
+      const current = controller.texts[controller.selectedIndex];
+      if (!current) return;
+      if (next) current.fontId = next;
+      else delete current.fontId;
+      controller.dirty = true;
+      controller.activePresetId = null;
+      pushTexts();
+      scheduleSave();
+    },
+    loadMaterials: () => loadMaterials(),
+    materialCollections: controller.materialState.collections,
+    loadedMaterials: controller.materialState.loadedMaterials,
+    materialsLoading: controller.materialState.isLoading,
+    materialsError: controller.materialState.error,
+  });
+}
+
+async function setupCameraPanel() {
+  const body = query('#camera-dialog-body');
+  if (!body || !window.cubePanelApi?.mountCameraSettingsPanel) return;
+  const root = body.closest('.native-camera-settings, .settings-card, mdui-card') || body;
+  root.classList.add('native-camera-settings');
+  controller.cameraHandle = await window.cubePanelApi.mountCameraSettingsPanel(body, {
+    cameraOptions: controller.cameraOptions,
+    fontsMap: allFonts(),
+    selectedFont: effectiveFontId(),
+    setCameraOptions(next) {
+      controller.cameraOptions = { ...controller.cameraOptions, ...next };
+      controller.scene?.setCameraOptions(controller.cameraOptions);
+      syncStore();
+      scheduleSave();
+      renderCameraState();
+    },
+    setSelectedFont(next) {
+      if (!next || controller.globalFontId === next) return;
+      controller.globalFontId = next;
+      controller.fontDirty = true;
+      controller.settingsHandle?.setState?.({ globalFontId: next });
+      pushTexts();
+    },
+    uploadFont: async file => {
+      message.warning(lang('customFont.upload') + ': ' + file.name);
+      return undefined;
+    },
+    deleteFont: fontName => {
+      try {
+        const fonts = getCustomFonts();
+        delete fonts[fontName];
+        localStorage.setItem('customFonts', JSON.stringify(fonts));
+      } catch { /* ignore */ }
+      if (controller.globalFontId === fontName) controller.globalFontId = defaultFontFor(controller.language);
+      pushTexts();
+    },
+  });
+}
+
+async function loadMaterials() {
+  try {
+    await materialLoader.loadAllMaterials();
+    controller.materialState = materialLoader.getState();
+    controller.settingsHandle?.setState?.({
+      materialCollections: controller.materialState.collections,
+      loadedMaterials: controller.materialState.loadedMaterials,
+      materialsLoading: false,
+      materialsError: controller.materialState.error,
+    });
+  } catch (error) {
+    console.error('[cube-shell] 材质加载失败', error);
+    controller.materialState = materialLoader.getState();
+    controller.settingsHandle?.setState?.({ materialsLoading: false, materialsError: controller.materialState.error });
+  }
+}
+
+function setupToolbar() {
+  const openDialog = selector => {
+    const dialog = query(selector);
+    if (dialog && !dialog.open) dialog.open = true;
+  };
+  query('#camera-settings-button')?.addEventListener('click', () => openDialog('#camera-dialog'));
+  query('#camera-dialog-ok')?.addEventListener('click', () => {
+    const dialog = query('#camera-dialog');
+    if (dialog) dialog.open = false;
+  });
+  query('#camera-dialog-close')?.addEventListener('click', () => {
+    const dialog = query('#camera-dialog');
+    if (dialog) dialog.open = false;
+  });
+
+  const fileInput = query('#project-file-input');
+  const openProject = () => fileInput?.click();
+  query('#open-project-button')?.addEventListener('click', openProject);
+  fileInput?.addEventListener('change', async () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = '';
+    if (!file) return;
+    try {
+      const workspace = normalizeWorkspaceData(await importWorkspaceFromFile(file, window.cubeApp.message, lang));
+      if (!workspace) throw new Error('Invalid workspace');
+      applyWorkspace(workspace);
+    } catch (error) {
+      console.error('[cube-shell] 导入工程失败', error);
+    }
+  });
+
+  query('#screenshot-button')?.addEventListener('click', () => controller.scene?.takeScreenshot());
+  query('#reset-camera-button')?.addEventListener('click', () => controller.scene?.resetCamera());
+
+  const exportMenu = query('#export-menu');
+  exportMenu?.addEventListener('click', event => {
+    const target = event.target instanceof Element
+      ? event.target.closest('mdui-menu-item')
+      : null;
+    const value = target?.getAttribute('value') ?? event.target?.getAttribute?.('value') ?? exportMenu?.value;
+    if (!OUTPUT_FORMATS.includes(value)) return;
+    if (value === 'json') {
+      exportWorkspace({ fontId: effectiveFontId(), texts: effectiveTexts() });
+      message.success(lang('projectExportSuccess'));
+      return;
+    }
+    void controller.scene?.exportScene(value);
+  });
+  const dropdown = exportMenu?.closest('mdui-dropdown');
+  dropdown?.addEventListener('click', () => setTimeout(() => window.dispatchEvent(new Event('scroll')), 500));
+}
+
+// 工具按钮按实际可用宽度逐级缩略：完整文字 → 简短文字 → 单图标。
+function setupToolbarLabelMode() {
+  const toolbar = query('#canvas-toolbar');
+  const group = toolbar?.querySelector('.canvas-toolbar-group');
+  if (!toolbar || !group) return;
+  const apply = () => {
+    let chosen = 'icon';
+    for (const mode of ['full', 'short', 'icon']) {
+      toolbar.dataset.labelMode = mode;
+      const buttons = [...group.querySelectorAll('mdui-button')];
+      const rows = new Set(buttons.map(button => Math.round(button.getBoundingClientRect().top)));
+      if (rows.size <= 1) { chosen = mode; break; }
+    }
+    toolbar.dataset.labelMode = chosen;
+  };
+  let frame = 0;
+  const schedule = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(apply);
+  };
+  apply();
+  new ResizeObserver(schedule).observe(group);
+  window.addEventListener('resize', schedule);
+  window.addEventListener('cube-language:change', schedule);
+}
+
+function setupRestoreBanner() {
+  const banner = query('#restore-banner');
+  if (controller.renderMode) {
+    banner?.setAttribute('hidden', '');
+    return;
+  }
+  if (!banner) return;
+  controller.lastWorkshop = normalizeWorkspaceData(loadWorkspaceFromLocalStorage(window.cubeApp.message));
+  const show = Boolean(controller.lastWorkshop);
+  banner.hidden = !show;
+  if (show) {
+    const count = controller.lastWorkshop.texts.length;
+    const text = query('#restore-banner-message');
+    if (text) text.textContent = lang('lastSaved.message', { count });
+  }
+  query('#restore-banner-close')?.addEventListener('click', () => { banner.hidden = true; });
+  query('#restore-banner-delete')?.addEventListener('click', () => {
+    localStorage.removeItem('workspace');
+    controller.lastWorkshop = null;
+    banner.hidden = true;
+  });
+  query('#restore-banner-apply')?.addEventListener('click', () => {
+    if (controller.lastWorkshop) applyWorkspace(controller.lastWorkshop);
+    controller.lastWorkshop = null;
+    banner.hidden = true;
+  });
+}
+
+function applyWorkspace(workspace) {
+  controller.texts = workspace.texts.map(text => clone(text));
+  controller.globalFontId = workspace.fontId;
+  controller.fontDirty = true;
+  controller.dirty = true;
+  controller.selectedIndex = 0;
+  refreshAll();
+  if (controller.cameraHandle?.setCameraOptions) controller.cameraHandle.setCameraOptions(controller.cameraOptions);
+  controller.cameraHandle?.setState?.({ cameraOptions: controller.cameraOptions });
+}
+
+async function setupPresets() {
+  query('#preset-button')?.addEventListener('click', () => {
+    const dialog = query('#preset-dialog');
+    if (dialog && !dialog.open) dialog.open = true;
+  });
+  query('#preset-cancel-button')?.addEventListener('click', () => {
+    const dialog = query('#preset-dialog');
+    if (dialog) dialog.open = false;
+  });
+  const grid = query('#preset-grid');
+  if (!grid) return;
+  grid.replaceChildren();
+  for (const preset of WORKSPACE_PRESETS) {
+    const card = element('div', 'preset-item workspace-preset-card');
+    card.setAttribute('variant', 'outlined');
+    card.setAttribute('clickable', '');
+    card.dataset.presetId = preset.id;
+    const preview = element('div', 'workspace-preset-preview');
+    preview.style.background = `linear-gradient(180deg, ${preset.preview[0]}, ${preset.preview[1]})`;
+    preview.append(element('span', 'workspace-preset-preview-text', preset.lines[0].content));
+    const check = element('span', 'preset-check material-symbols-outlined', 'check');
+    const meta = element('div', 'workspace-preset-meta');
+    meta.append(setI18nText(element('span', 'workspace-preset-name'), preset.nameKey));
+    if (preset.id === controller.activePresetId) meta.append(check);
+    const progress = element('mdui-circular-progress');
+    progress.hidden = true;
+    meta.append(progress);
+    card.append(preview, meta);
+    card.addEventListener('click', () => void applyPreset(preset, card, progress));
+    grid.append(card);
+  }
+}
+
+async function applyPreset(preset, card, progress) {
+  if (controller.applyingPresetId) return;
+  controller.applyingPresetId = preset.id;
+  progress.hidden = false;
+  const grid = query('#preset-grid');
+  const cards = grid ? grid.querySelectorAll('.preset-item') : [];
+  const targetIndex = [...cards].indexOf(card);
+  cards.forEach((item, index) => {
+    const meta = item.querySelector('.workspace-preset-meta');
+    const oldCheck = item.querySelector('.preset-check');
+    if (oldCheck) oldCheck.remove();
+    if (index === targetIndex && meta) meta.append(element('span', 'preset-check material-symbols-outlined', 'check'));
+  });
+  try {
+    const materials = await loadPresetMaterial(preset);
+    controller.texts = buildPresetTexts(preset, materials).map(text => clone(text));
+    controller.globalFontId = preset.fontId;
+    controller.dirty = true;
+    controller.fontDirty = true;
+    controller.selectedIndex = 0;
+    controller.activePresetId = preset.id;
+    refreshAll();
+    const dialog = query('#preset-dialog');
+    if (dialog) dialog.open = false;
+    message.success(lang('presets.applied'));
+  } catch (error) {
+    console.error('[cube-shell] 应用预设失败', error);
+    message.error(lang('presets.failed'));
+    const oldCheck = card.querySelector('.preset-check');
+    if (oldCheck) oldCheck.remove();
+  } finally {
+    controller.applyingPresetId = null;
+    progress.hidden = true;
+    card.setAttribute('variant', 'outlined');
+  }
+}
+
+function setupSkillDialog() {
+  void loadSkillDocs().then(docs => { controller.skillDocs = docs || {}; });
+  const content = query('#skill-content');
+  const show = () => {
+    if (content) content.textContent = controller.skillDocs[controller.language] || controller.skillDocs.en_us || '';
+    const dialog = query('#skill-dialog');
+    if (dialog && !dialog.open) dialog.open = true;
+  };
+  query('#skill-button')?.addEventListener('click', show);
+  query('#skill-close-button')?.addEventListener('click', () => {
+    const dialog = query('#skill-dialog');
+    if (dialog) dialog.open = false;
+  });
+  query('#skill-copy-button')?.addEventListener('click', async () => {
+    const text = content?.textContent || '';
+    try {
+      await navigator.clipboard.writeText(text);
+      message.success(lang('aiSkill.copySuccess'));
+    } catch {
+      message.error(lang('aiSkill.copyFailed'));
+    }
+  });
+}
+
+function setupMirrorNotice() {
+  if (controller.renderMode) return;
+  const host = location.hostname;
+  if (!host.endsWith('github.io') && host !== '3dtext.easecation.net') return;
+  if (navigator.language?.toLowerCase().includes('zh')) return;
+  const until = Number(localStorage.getItem('hideChinaMirrorAlertUntil') || 0);
+  if (until > Date.now()) return;
+  const dialog = query('#mirror-dialog');
+  if (dialog && !dialog.open) dialog.open = true;
+  query('#mirror-hide-button')?.addEventListener('click', () => {
+    localStorage.setItem('hideChinaMirrorAlertUntil', String(Date.now() + 7 * 24 * 60 * 60 * 1000));
+    if (dialog) dialog.open = false;
+  });
+  query('#mirror-goto-button')?.addEventListener('click', () => {
+    localStorage.setItem('hideChinaMirrorAlertUntil', String(Date.now() + 7 * 24 * 60 * 60 * 1000));
+    window.location.href = 'https://3dt.easecation.net';
+  });
+}
+
+function setupLanguageSync() {
+  window.addEventListener('cube-language:change', event => {
+    const code = event.detail;
+    if (!code) return;
+    controller.language = code;
+    if (!controller.dirty) {
+      controller.texts = buildDefaultTexts(code);
+      controller.dirty = false;
+      refreshAll();
+    }
+    if (!controller.fontDirty) {
+      controller.globalFontId = defaultFontFor(code);
+      controller.settingsHandle?.setState?.({ globalFontId: controller.globalFontId });
+      pushTexts();
+    }
+    controller.lastDefaultLanguage = code;
+    const restoreMessage = query('#restore-banner-message');
+    if (restoreMessage && controller.lastWorkshop) {
+      const count = controller.lastWorkshop.texts.length;
+      restoreMessage.textContent = lang('lastSaved.message', { count });
+    }
+    const tabs = query('#mobile-tabs');
+    if (tabs) tabs.value = String(controller.selectedIndex + 1);
+    const skillContent = query('#skill-content');
+    if (skillContent && query('#skill-dialog')?.open) {
+      skillContent.textContent = controller.skillDocs[code] || controller.skillDocs.en_us || '';
+    }
+  });
+}
+
+async function mountScene() {
+  const host = query('#canvas-host');
+  if (!host || !window.cubeSceneApi?.mount) return;
+  host.classList.add('native-canvas');
+  controller.scene = await window.cubeSceneApi.mount(host, {
+    camera: controller.cameraOptions,
+    onUserZoomChange(next) {
+      controller.cameraOptions = { ...controller.cameraOptions, ...next };
+      syncStore();
+      scheduleSave();
+    },
+    onNotice(type, text) {
+      if (type === 'success') message.success(text);
+      else if (type === 'error') message.error(text);
+      else message.warning(text);
+    },
+  });
+  syncStore();
+  await pushTexts();
+}
+
+async function init() {
+  if (!window.cubeApp?.i18n) return;
+  try { await window.cubeApp.i18n; } catch (error) { console.error('[cube-shell] i18n 初始化失败', error); }
+  if (controller.renderMode) {
+    document.body.classList.add('render-mode');
+    query('#restore-banner')?.remove();
+    await import('./core/title-render.js');
+    return;
+  }
+  document.body.classList.remove('render-mode');
+  controller.language = window.cubeApp.getLanguage();
+  controller.texts = buildDefaultTexts();
+  controller.globalFontId = defaultFontFor(controller.language);
+  syncStore();
+  setupRestoreBanner();
+  setupTabs();
+  setupToolbar();
+  setupToolbarLabelMode();
+  await Promise.all([
+    setupSettingsPanel(),
+    setupPresets(),
+    setupSkillDialog(),
+    loadMaterials(),
+  ]);
+  setupMirrorNotice();
+  setupLanguageSync();
+  await mountScene();
+  await setupCameraPanel();
+  renderTabs();
+  updatePanelState();
+  appEvents.emit('state:change', appStore.getState());
+  controller.autosaveReady = true;
+}
+
+void init();

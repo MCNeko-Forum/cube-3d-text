@@ -1,22 +1,279 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN" class="mdui-theme-dark mdui-custom-color-scheme-4294940672-0">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <script src="/static/js/clarity.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Cube 3D Text</title>
+    <link rel="icon" type="image/svg+xml" href="./public/icon/export.svg" />
+    <link rel="preconnect" href="https://cdn.jsdmirror.com" crossorigin />
+    <link rel="preconnect" href="https://static.easecation.net" crossorigin />
+    <link rel="preconnect" href="https://gstatic.aby.pub" crossorigin />
+    <link rel="stylesheet" href="https://cdn.jsdmirror.com/npm/mdui@2/mdui.css" />
+    <link rel="stylesheet" href="https://gstatic.aby.pub/css2?family=Material+Symbols+Outlined:FILL@0..1&display=swap" />
+    <script src="https://cdn.jsdmirror.com/npm/mdui@2/mdui.global.js"></script>
+    <script>mdui.setColorScheme('#ff9800');</script>
+    <link rel="stylesheet" href="./static/css/app.css" />
+    <link rel="stylesheet" href="./static/css/fonts.css" />
+    <!-- 脚本放在 head：i18n 与模块并行预加载；MDUI 同步加载，保证组件在首次渲染前完成升级，避免菜单/对话框文字闪出 -->
+    <script defer src="./static/js/i18n/simplified.js"></script>
+    <script defer src="./static/js/i18n/i18n.js"></script>
+    <script type="module" src="./static/js/app.js"></script>
+    <script type="module" src="./static/js/app-shell.js"></script>
+    <style>
+      @media (max-width: 720px) {
+        html { zoom: .94; }
+      }
+    </style>
+    <title>我的世界3D标题生成器 - Minecraft(我的世界)MCNeko中文论坛</title>
+    <meta name="description" content="免费在线制作Minecraft风格 3D 标题，支持文字、材质、渐变与相机视角，一键导出图片和 3D 模型。" />
+    <meta name="keywords" content="Minecraft,3D标题,标题生成器,Minecraft,立体文字,在线制作,图片导出,模型导出" />
+    <meta property="og:title" content="我的世界3D标题生成器 - Minecraft(我的世界)MCNeko中文论坛" />
+    <meta property="og:description" content="免费在线制作Minecraft风格 3D 标题，支持文字、材质、渐变与相机视角，一键导出图片和 3D 模型。" />
+    <meta property="og:type" content="website" />
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <!-- 无脚本兜底：服务端会按 ?lang= 把这里改写成对应语言，页面脚本挂载后不影响界面 -->
+    <noscript>
+      <div class="noscript-seo">
+        <h1 data-i18n="seo.title">我的世界3D标题生成器</h1>
+        <p data-i18n="seo.description">免费在线制作Minecraft风格 3D 标题，支持文字、材质、渐变与相机视角，一键导出图片和 3D 模型。</p>
+        <p><a href="/tools/" data-i18n="moreTools">更多工具</a></p>
+      </div>
+    </noscript>
+    <div id="root">
+      <mdui-top-app-bar class="topbar">
+        <a class="brand" href="./">Cube 3D Text</a>
+        <mdui-top-app-bar-title class="bar-spacer"></mdui-top-app-bar-title>
+        <div class="topbar-actions">
+          <mdui-dropdown id="language-dropdown">
+            <mdui-button id="language-button" slot="trigger" variant="text" icon-only role="button" data-i18n-aria-label="language" data-i18n-param-name="current" aria-label="语言：简体中文">
+              <mdui-tooltip content="语言：简体中文" data-i18n-content="language" data-i18n-param-name="current"><span class="material-symbols-outlined" aria-hidden="true">translate</span></mdui-tooltip>
+            </mdui-button>
+            <mdui-menu id="language-menu" class="language-menu" selects="single" value="zh_hans">
+              <mdui-menu-item value="zh_hans" selected data-i18n="zh_hans">简体中文</mdui-menu-item>
+              <mdui-menu-item value="zh_meme" data-i18n="zh_meme">梗体中文</mdui-menu-item>
+              <mdui-menu-item value="zh_hant" data-i18n="zh_hant">繁體中文</mdui-menu-item>
+              <mdui-menu-item value="yue" data-i18n="yue">粵语</mdui-menu-item>
+              <mdui-menu-item value="lzh" data-i18n="lzh">文言</mdui-menu-item>
+              <mdui-menu-item value="lzh_hans" data-i18n="lzh_hans">简体文言</mdui-menu-item>
+              <mdui-menu-item value="ja" data-i18n="ja">日本語</mdui-menu-item>
+              <mdui-menu-item value="ko" data-i18n="ko">한국어</mdui-menu-item>
+              <mdui-menu-item value="en_us" data-i18n="en_us">English (US)</mdui-menu-item>
+              <mdui-menu-item value="ru" data-i18n="ru">Русский</mdui-menu-item>
+              <mdui-menu-item value="id" data-i18n="id">Bahasa Indonesia</mdui-menu-item>
+              <mdui-menu-item value="de" data-i18n="de">Deutsch</mdui-menu-item>
+            </mdui-menu>
+          </mdui-dropdown>
+          <mdui-button id="camera-settings-button" variant="text" icon-only role="button" data-i18n-aria-label="cameraSettings" aria-label="场景&amp;相机 设置">
+            <mdui-tooltip content="场景&amp;相机 设置" data-i18n-content="cameraSettings"><span class="material-symbols-outlined" aria-hidden="true">explore</span></mdui-tooltip>
+          </mdui-button>
+        </div>
+      </mdui-top-app-bar>
+
+      <main class="page" id="page">
+        <div class="intro">
+          <div class="intro-copy">
+            <div class="eyebrow">CREATE · CUSTOMIZE · EXPORT</div>
+            <h1>Cube 3D Text</h1>
+          </div>
+        </div>
+
+        <section class="workspace" id="workspace">
+          <div class="preview-column" id="preview-column">
+            <mdui-card class="panel stage stage-card" id="stage-card">
+              <mdui-card variant="filled" class="restore-banner" id="restore-banner" role="status" hidden>
+                <div class="restore-banner-row">
+                  <span class="material-symbols-outlined" aria-hidden="true">description</span>
+                  <span id="restore-banner-message" data-i18n="lastSaved.message" data-i18n-param-count="0">是否恢复到上次的场景？(0行文字)</span>
+                </div>
+                <div class="restore-banner-actions">
+                  <mdui-button id="restore-banner-delete" variant="text" data-i18n="lastSaved.delete">删除</mdui-button>
+                  <mdui-button id="restore-banner-apply" variant="filled" data-i18n="lastSaved.apply">恢复</mdui-button>
+                  <mdui-button id="restore-banner-close" class="restore-banner-close" variant="text" icon-only aria-label="Close" title="Close">
+                    <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                  </mdui-button>
+                </div>
+              </mdui-card>
+
+              <div class="canvas-wrap" id="canvas-wrap">
+                <div id="canvas-host" class="canvas-host"></div>
+                <div class="canvas-rendering" id="canvas-rendering" role="status" aria-live="polite" hidden>
+                  <span class="canvas-rendering-spinner" aria-hidden="true"></span>
+                  <span data-i18n="rendering">渲染中...</span>
+                </div>
+              </div>
+
+              <div class="canvas-toolbar" id="canvas-toolbar" data-label-mode="full">
+                <div class="canvas-toolbar-group">
+                  <mdui-button id="reset-camera-button" variant="filled" data-i18n-aria-label="resetCamera" data-i18n-title="resetCamera" aria-label="重置相机" title="重置相机">
+                    <span class="material-symbols-outlined" slot="icon" aria-hidden="true">refresh</span>
+                    <span class="btn-label" data-i18n="resetCamera">重置相机</span>
+                    <span class="btn-label-short" data-i18n="resetCameraShort">重置</span>
+                  </mdui-button>
+                  <mdui-button id="screenshot-button" variant="filled" data-i18n-aria-label="screenshot" data-i18n-title="screenshot" aria-label="截图" title="截图">
+                    <span class="material-symbols-outlined" slot="icon" aria-hidden="true">photo_camera</span>
+                    <span class="btn-label" data-i18n="screenshot">截图</span>
+                    <span class="btn-label-short" data-i18n="screenshotShort">截图</span>
+                  </mdui-button>
+                  <mdui-dropdown id="export-dropdown" class="more-dropdown" placement="auto">
+                    <mdui-button id="export-menu-button" slot="trigger" variant="filled" data-i18n-aria-label="export" data-i18n-title="export" aria-label="导出" title="导出">
+                      <span class="material-symbols-outlined" slot="icon" aria-hidden="true">file_download</span>
+                      <span class="btn-label" data-i18n="export">导出</span>
+                      <span class="btn-label-short" data-i18n="exportShort">导出</span>
+                    </mdui-button>
+                    <mdui-menu id="export-menu">
+                      <mdui-menu-item value="json" data-i18n="output.json">保存项目（可在此工具重新打开）</mdui-menu-item>
+                      <mdui-menu-item value="glb" data-i18n="output.glb">导出 GLB 模型（包含纹理）</mdui-menu-item>
+                      <mdui-menu-item value="gltf" data-i18n="output.gltf">导出 GLTF 模型</mdui-menu-item>
+                      <mdui-menu-item value="obj" data-i18n="output.obj">导出 OBJ 模型（不包含纹理）</mdui-menu-item>
+                      <mdui-menu-item value="stl" data-i18n="output.stl">导出 STL 模型（不包含纹理）</mdui-menu-item>
+                    </mdui-menu>
+                  </mdui-dropdown>
+                  <mdui-button id="preset-button" variant="filled" data-i18n-aria-label="presets.button" data-i18n-title="presets.button" aria-label="预设选择" title="预设选择">
+                    <span class="material-symbols-outlined" slot="icon" aria-hidden="true">dashboard_customize</span>
+                    <span class="btn-label" data-i18n="presets.button">预设选择</span>
+                    <span class="btn-label-short" data-i18n="presets.short">预设</span>
+                  </mdui-button>
+                  <mdui-button id="open-project-button" variant="filled" data-i18n-aria-label="openProject" data-i18n-title="openProject" aria-label="打开项目" title="打开项目">
+                    <span class="material-symbols-outlined" slot="icon" aria-hidden="true">file_open</span>
+                    <span class="btn-label" data-i18n="openProject">打开项目</span>
+                    <span class="btn-label-short" data-i18n="openProjectShort">打开</span>
+                  </mdui-button>
+                  <input id="project-file-input" type="file" accept=".json,application/json" hidden />
+                </div>
+              </div>
+            </mdui-card>
+          </div>
+
+          <aside class="right" id="right-panel">
+            <mdui-tabs id="mobile-tabs" class="mobile-tabs" value="1" variant="secondary" placement="top-start">
+              <mdui-tab value="1"><span class="tab-label" data-i18n="textPanelTitle" data-i18n-param-index="1">文字1</span></mdui-tab>
+              <mdui-tab value="2"><span class="tab-label" data-i18n="textPanelTitle" data-i18n-param-index="2">文字2</span></mdui-tab>
+              <mdui-tab value="add" class="tab-add-text" data-i18n="addTextShort">
+                <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                添加
+              </mdui-tab>
+              <mdui-tab-panel slot="panel" value="1" id="text-panel-1"></mdui-tab-panel>
+              <mdui-tab-panel slot="panel" value="2" id="text-panel-2"></mdui-tab-panel>
+              <mdui-tab-panel slot="panel" value="add" id="text-panel-add"></mdui-tab-panel>
+            </mdui-tabs>
+
+            <mdui-button id="delete-text-button" variant="outlined" full-width class="mobile-delete-text">
+              <span class="material-symbols-outlined" slot="icon" aria-hidden="true">delete</span>
+              <span data-i18n="deleteCurrentText">删除当前文字</span>
+            </mdui-button>
+
+            <mdui-card class="panel mobile-settings-panel" id="settings-panel">
+              <div id="text-settings-host"></div>
+              <div id="global-settings-host" class="settings-stack"></div>
+            </mdui-card>
+          </aside>
+        </section>
+      </main>
+
+      <footer class="site-footer" id="site-footer">
+        <span data-i18n="footerTagline">Cube 3D Text · 在本地浏览器中创建和导出 3D 文字</span>
+        <br />
+        <span data-i18n="footerFirst">声明：本站与微软公司和 Mojang 无任何从属关系</span>
+        <br />
+        <div class="footer-links">
+          <a class="footer-link" href="https://qm.qq.com/q/ToZtPXNRGS" target="_blank" rel="noopener noreferrer" data-i18n="qqGroup" data-i18n-aria-label="qqGroup" data-i18n-title="qqGroup" aria-label="QQ群组" title="QQ群组">QQ群组</a>
+          <span class="footer-sep" aria-hidden="true">|</span>
+          <a class="footer-link" href="/tools/" data-i18n="moreTools">更多工具</a>
+          <span class="footer-sep" aria-hidden="true">|</span>
+          <button id="skill-button" type="button" class="footer-link" data-i18n="aiSkill.button" data-i18n-aria-label="aiSkill.title" data-i18n-title="aiSkill.title" aria-label="AI 制作 Skill" title="AI 制作 Skill">AI 制作</button>
+          <span class="footer-sep" aria-hidden="true">|</span>
+          <a class="footer-link" href="https://github.com/EaseCation/cube-3d-text" target="_blank" rel="noopener noreferrer" data-i18n="githubRepo" data-i18n-aria-label="githubRepo" data-i18n-title="githubRepo" aria-label="GitHub(原版)" title="GitHub(原版)">GitHub(原版)</a>
+          <span class="footer-sep" aria-hidden="true">|</span>
+          <a class="footer-link" href="https://github.com/MCNeko-Forum/cube-3d-text" target="_blank" rel="noopener noreferrer" data-i18n="githubRepoFork" data-i18n-aria-label="githubRepoFork" data-i18n-title="githubRepoFork" aria-label="GitHub(改版)" title="GitHub(改版)">GitHub(改版)</a>
+        </div>
+      </footer>
+
+      <mdui-dialog id="skill-dialog" class="skill-dialog" role="dialog" data-i18n-headline="aiSkill.title" data-i18n-aria-label="aiSkill.title" aria-label="AI 制作 Skill" headline="AI 制作 Skill" close-on-esc close-on-overlay-click>
+        <pre id="skill-content" class="skill-content skill-markdown"></pre>
+        <mdui-button id="skill-close-button" slot="action" variant="text" data-i18n="ok">确定</mdui-button>
+        <mdui-button id="skill-copy-button" slot="action" variant="filled" data-i18n="aiSkill.copy">复制 Skill</mdui-button>
+      </mdui-dialog>
+
+      <mdui-dialog id="mirror-dialog" class="mirror-dialog" role="dialog" data-i18n-headline="notice" data-i18n-aria-label="notice" aria-label="提示" headline="提示" close-on-esc close-on-overlay-click>
+        <p data-i18n="chinaMirrorNotice">🚀 国内用户推荐访问国内镜像以获得极速体验～</p>
+        <mdui-button id="mirror-hide-button" slot="action" variant="text" data-i18n="hideFor7Days">7 天内不再显示</mdui-button>
+        <mdui-button id="mirror-goto-button" slot="action" variant="filled" data-i18n="gotoNow">🚀 立即前往</mdui-button>
+      </mdui-dialog>
+
+      <mdui-dialog id="delete-dialog" class="delete-confirm-dialog" role="dialog" data-i18n-headline="deleteCurrentText" data-i18n-aria-label="deleteCurrentText" aria-label="删除当前文字" headline="删除当前文字" close-on-esc close-on-overlay-click>
+        <span id="delete-confirm-description" class="delete-confirm-description" data-i18n="deleteCurrentTextConfirm">确定要删除当前文字吗？</span>
+        <mdui-button id="delete-cancel-button" slot="action" variant="text" data-i18n="cancel">取消</mdui-button>
+        <mdui-button id="delete-confirm-button" slot="action" variant="filled" data-i18n="deleteText">删除文字</mdui-button>
+      </mdui-dialog>
+
+      <mdui-dialog id="camera-dialog" class="camera-dialog" role="dialog" data-i18n-headline="cameraSettings" data-i18n-aria-label="cameraSettings" aria-label="场景&amp;相机 设置" headline="场景&amp;相机 设置" close-on-esc close-on-overlay-click>
+        <div id="camera-dialog-body" class="camera-dialog-body"></div>
+        <mdui-button id="camera-dialog-ok" slot="action" variant="filled" data-i18n="ok">确定</mdui-button>
+        <mdui-button id="camera-dialog-close" slot="action" variant="text" icon-only aria-label="Close" title="Close">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </mdui-button>
+      </mdui-dialog>
+
+      <mdui-dialog id="preset-dialog" class="preset-dialog" role="dialog" data-i18n-headline="presets.title" data-i18n-aria-label="presets.title" aria-label="选择预设" headline="选择预设" close-on-esc close-on-overlay-click>
+        <div class="preset-dialog-body">
+          <p class="preset-dialog-hint" data-i18n="presets.desc">选择一个原版风格预设，应用后会替换当前场景里的全部文字。</p>
+          <div class="workspace-preset-grid" id="preset-grid">
+            <mdui-card class="workspace-preset-card" variant="outlined" clickable data-preset-id="vanilla_main_menu">
+              <div class="workspace-preset-preview" style="background: linear-gradient(180deg, #c2b7b3, #6f6a68)">
+                <span class="workspace-preset-preview-text">MINECRAFT</span>
+              </div>
+              <div class="workspace-preset-meta">
+                <span class="workspace-preset-name" data-i18n="presets.vanillaMainMenu">原版主菜单</span>
+                <mdui-circular-progress hidden></mdui-circular-progress>
+              </div>
+            </mdui-card>
+            <mdui-card class="workspace-preset-card" variant="outlined" clickable data-preset-id="vanilla_bedrock">
+              <div class="workspace-preset-preview" style="background: linear-gradient(180deg, #8fce55, #3f6b1f)">
+                <span class="workspace-preset-preview-text">MINECRAFT</span>
+              </div>
+              <div class="workspace-preset-meta">
+                <span class="workspace-preset-name" data-i18n="presets.vanillaBedrock">基岩版标题</span>
+                <mdui-circular-progress hidden></mdui-circular-progress>
+              </div>
+            </mdui-card>
+            <mdui-card class="workspace-preset-card" variant="outlined" clickable data-preset-id="golden_title">
+              <div class="workspace-preset-preview" style="background: linear-gradient(180deg, #ffd168, #b57b00)">
+                <span class="workspace-preset-preview-text">MINECRAFT</span>
+              </div>
+              <div class="workspace-preset-meta">
+                <span class="workspace-preset-name" data-i18n="presets.goldenTitle">金色标题</span>
+                <mdui-circular-progress hidden></mdui-circular-progress>
+              </div>
+            </mdui-card>
+            <mdui-card class="workspace-preset-card" variant="outlined" clickable data-preset-id="deep_dark_title">
+              <div class="workspace-preset-preview" style="background: linear-gradient(180deg, #0a6b6e, #031617)">
+                <span class="workspace-preset-preview-text">MINECRAFT</span>
+              </div>
+              <div class="workspace-preset-meta">
+                <span class="workspace-preset-name" data-i18n="presets.deepDarkTitle">深暗标题</span>
+                <mdui-circular-progress hidden></mdui-circular-progress>
+              </div>
+            </mdui-card>
+            <mdui-card class="workspace-preset-card" variant="outlined" clickable data-preset-id="mcneko_logo">
+              <div class="workspace-preset-preview" style="background: linear-gradient(180deg, #fe6200, #ffb066)">
+                <span class="workspace-preset-preview-text">MCNeko</span>
+              </div>
+              <div class="workspace-preset-meta">
+                <span class="workspace-preset-name" data-i18n="presets.mcnekoLogo">MCNeko</span>
+                <mdui-circular-progress hidden></mdui-circular-progress>
+              </div>
+            </mdui-card>
+          </div>
+        </div>
+        <mdui-button id="preset-cancel-button" slot="action" variant="text" data-i18n="cancel">取消</mdui-button>
+      </mdui-dialog>
+
+      <mdui-snackbar id="app-snackbar" placement="bottom" closeable></mdui-snackbar>
+    </div>
+
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-JM1Z9JJ1P4"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-
-      gtag('config', 'G-JM1Z9JJ1P4');
-    </script>
+    <script src="./static/js/gtag.js"></script>
   </body>
 </html>

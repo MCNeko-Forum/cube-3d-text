@@ -32,14 +32,15 @@ It offers multiple features that help quickly generate various 3D text effects.
 
 ## Project Structure
 
-- **React Components**: Built with React, using UI libraries such as antd for interaction  
-- **Three.js Rendering**: Responsible for 3D modeling, materials, lighting, shadows, and camera logic  
-- **CSS/Style**: Standard CSS / Less / SASS or other preprocessors for styling  
-- **Scripts**:  
-  - `dev`: Starts the local development environment (Vite)  
-  - `build`: First compiles TypeScript with tsc, then bundles with Vite  
-  - `lint`: Runs ESLint for code style checks  
-  - `preview`: Launches a preview server for the bundled files
+- **Native static shell**: Plain `index.html` plus native ES modules in `static/js`, no build step required
+- **Three.js Rendering**: Responsible for 3D modeling, materials, lighting, shadows, and camera logic
+- **MDUI**: Local global script for dialogs, buttons, fields and snackbars
+- **CSS/Style**: Plain CSS in `static/css`
+- **Scripts**:
+  - `dev`: Starts the local HTTPS server (`node server.js`)
+  - `build`: Copies the project into `deploy/tools/3dtext/` for subdirectory deployment
+  - `lint`: Runs ESLint for code style checks
+  - `test` / `test:e2e`: Runs unit and Playwright tests
 
 ## Quick Start
 
@@ -50,31 +51,24 @@ cd cube-3d-text
 yarn
 ```
 
-### 2. Start the development environment
+### 2. Start the local server
 ```bash
 yarn dev
 ```
-This will start the Vite development server on port 3000 by default.  
-Open http://localhost:3000 in a browser for real-time development and debugging.
+This starts an HTTPS server on port 9668 (HTTP on 9667 redirects to HTTPS).
+Open https://localhost:9668 in a browser. No Vite dev server or bundler is involved.
 
-### 3. Build
+### 3. Deploy
 ```bash
 yarn build
 ```
-When the build completes, the generated files are located in the dist/ folder, which can be directly deployed to static servers or other platforms.
-
-### 4. Preview the build
-```bash
-npm run preview
-```
-Vite will launch a local preview server. Follow the preview link to see the bundled output.
+This copies the whole project into `deploy/tools/3dtext/`. You can also upload the repository root directly to a static server; the pages run as-is with no build output.
 
 # Tech Stack
-- React: Front-end UI framework
+- Native HTML / CSS / ES Modules
 - Three.js: 3D rendering, modeling, lighting, camera control, etc.
-- @react-three/fiber and @react-three/drei: Common tools for integrating Three.js with React
-- Ant Design (antd): Some UI components
-- TypeScript
+- MDUI 2: UI components and snackbars
+- TypeScript is only used by test files and tooling, not by the running app
 
 If any issues arise during use or development, feel free to open an Issue. Thank you for your support!
 

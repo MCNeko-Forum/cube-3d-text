@@ -22,14 +22,15 @@
 
 ## 项目结构
 
-- **React 组件**：使用 React 进行界面构建，配合 antd 等 UI 组件库实现交互
+- **原生静态页面**：`index.html` + `static/js` 原生 ES 模块，运行时无需构建
 - **Three.js 渲染**：使用 Three.js 负责 3D 模型、材质、灯光、阴影及相机等渲染逻辑
-- **CSS/Style**：普通 CSS / Less / SASS 或者其他预处理器，用于界面样式
+- **MDUI**：本地全局脚本提供对话框、按钮、输入框和消息条
+- **CSS/Style**：`static/css` 中的普通 CSS
 - **Scripts**：
-    - `dev`: 启动本地开发环境 (Vite)
-    - `build`: 先使用 tsc 编译 TypeScript，再使用 Vite 打包
+    - `dev`: 启动本地 HTTPS 服务器（`node server.js`）
+    - `build`: 复制项目到 `deploy/tools/3dtext/`，用于子目录部署
     - `lint`: 运行 ESLint 检查代码风格
-    - `preview`: 运行打包后的预览服务器
+    - `test` / `test:e2e`: 运行单元测试和 Playwright 测试
 
 ## 快速开始
 
@@ -41,37 +42,28 @@ cd cube-3d-text
 yarn
 ```
 
-### 2. 启动开发环境
+### 2. 启动本地服务器
 
 ```bash
 yarn dev
 ```
 
-此时会启动 Vite 开发服务器，默认端口为 3000。
-在浏览器中打开 http://localhost:3000 即可查看并进行实时开发调试。
+此时会启动 HTTPS 服务器，端口为 9668，HTTP 9667 会自动跳转到 HTTPS。
+在浏览器中打开 https://localhost:9668 即可，不依赖 Vite 或打包器。
 
-### 3. 进行构建
+### 3. 部署
 
 ```bash
 yarn build
 ```
 
-构建结束后，生成的文件位于 dist/ 文件夹中，可直接部署到静态服务器或其他平台。
-
-### 4. 预览构建结果
-
-```bash
-npm run preview
-```
-
-Vite 会在本地起一个预览服务器，打开预览链接即可查看打包后的成品效果。
+该命令会把项目复制到 `deploy/tools/3dtext/`。也可以直接把仓库根目录上传到静态服务器，页面无需构建产物即可运行。
 
 # 技术栈
-- React：前端 UI 框架
+- 原生 HTML / CSS / ES Modules
 - Three.js：3D 渲染、建模、灯光、相机控制等
-- @react-three/fiber 和 @react-three/drei：将 Three.js 与 React 结合的常用工具集
-- Ant Design (antd)：部分 UI 控件
-- TypeScript
+- MDUI 2：UI 控件和消息条
+- TypeScript 仅用于测试和工具脚本，不参与运行时
 
 如在使用或开发过程中遇到问题，欢迎在 Issue 中提出，感谢你的使用与支持！
 

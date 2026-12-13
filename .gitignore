@@ -9,6 +9,7 @@ lerna-debug.log*
 
 node_modules
 dist
+deploy
 playwright-report
 test-results
 dist-ssr
@@ -26,3 +27,9 @@ dist-ssr
 *.sln
 *.sw?
 *.iml
+
+# 本地打包与工具缓存
+*.7z
+.trae/
+.trae-html-share-packages/
+.screenshots/

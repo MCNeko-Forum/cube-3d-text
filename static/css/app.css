@@ -1,0 +1,1084 @@
+/* 界面字体：fusion-pixel 像素字体，按当前界面语言的区域字形切换。
+   html[data-font-lang] 由 i18n.js 在语言初始化与切换时写入：
+   ja → ja 字形；zh_hant / yue / lzh → zh_hant 字形；
+   ko → 简体字形 + 系统韩文字体；zh_hans、zh_meme 与列表外的语言 → zh_hans 字形（简体兜底）。
+   注意：:root[data-font-lang=...] 的属性选择器优先级高于上面 :root 的 font-family 简写。 */
+
+/* 主字体与回退字体的 @font-face 放在 fonts.css，
+   首次 3D 文字渲染完成后再由 app-shell 加载，避免抢占首屏带宽。 */
+
+/* 默认（未写入 data-font-lang 或语言不在列表内）走简体字形，避免首屏闪回系统字体。
+   ja → ja 字形；zh_hant/yue/lzh → zh_hant 字形；zh_meme 与其它语言 → zh_hans 简体兜底；
+   ko 交给系统韩文字体渲染谚文。 */
+:root {
+  font-family: var(--fusion-pixel-font);
+  --fusion-pixel-font: 'FusionPixelHans', 'FusionFallbackHans', "Microsoft YaHei", sans-serif;
+  color-scheme: dark;
+  color: rgb(var(--mdui-color-on-background, 230, 225, 229));
+  background: rgb(var(--mdui-color-background, 28, 27, 31));
+}
+:root[data-font-lang="ja"] {
+  font-family: 'FusionPixelJA', 'FusionFallbackJA', "Microsoft YaHei", sans-serif;
+}
+:root[data-font-lang="zh_hant"], :root[data-font-lang="yue"], :root[data-font-lang="lzh"] {
+  font-family: 'FusionPixelHant', 'FusionFallbackHant', "Microsoft YaHei", sans-serif;
+}
+:root[data-font-lang="zh_hans"], :root[data-font-lang="zh_meme"] {
+  font-family: 'FusionPixelHans', 'FusionFallbackHans', "Microsoft YaHei", sans-serif;
+}
+/* 韩语：像素字体与回退字体都没有谚文字形，交给系统韩文字体渲染。 */
+:root[data-font-lang="ko"] {
+  font-family: 'FusionPixelHans', 'FusionFallbackHans', 'Malgun Gothic', "Microsoft YaHei", sans-serif;
+}
+
+/* 界面正文应用像素字体。
+   像素字体没有多级字重，固定 normal 防止浏览器合成加粗导致字形发虚；
+   Material Symbols 各自声明 font-family，不受影响。 */
+body {
+  font-family: var(--fusion-pixel-font);
+  font-weight: normal;
+}
+button, input, textarea, select {
+  font-family: var(--fusion-pixel-font);
+  font-weight: normal;
+}
+
+* { box-sizing: border-box; }
+
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  direction: ltr;
+  font-feature-settings: 'liga';
+  -webkit-font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  scrollbar-gutter: stable;
+}
+
+#root { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 100vh; }
+
+[hidden] { display: none !important; }
+body.render-mode #root > *, body.render-mode .site-footer { display: none !important; }
+
+/* 顶栏：参考项目的高层级 sticky top app bar */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  min-height: 72px;
+  background: rgb(var(--mdui-color-surface));
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 34px;
+}
+
+.brand {
+  display: block;
+  min-width: 0;
+  flex: 0 1 auto;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 800;
+  font-size: 23px;
+  line-height: 1.2;
+  color: rgb(var(--mdui-color-primary));
+  text-decoration: none;
+}
+
+.bar-spacer { flex: 1 1 0; min-width: 0; }
+.topbar-actions { display: flex; align-items: center; flex: 0 0 auto; gap: 4px; }
+
+/* 语言下拉菜单：空间不够时内部滚动（11 种语言可能超出视口高度） */
+mdui-dropdown .language-menu {
+  max-height: min(60vh, 440px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.topbar mdui-button[icon-only],
+.topbar-actions mdui-button[icon-only] {
+  flex: 0 0 40px;
+  width: 40px;
+  min-width: 40px;
+  max-width: 40px;
+  height: 40px;
+  padding: 0;
+  margin: 0;
+  --shape-corner: 50%;
+}
+
+.topbar mdui-button[icon-only]::part(button),
+.topbar-actions mdui-button[icon-only]::part(button) {
+  width: 40px;
+  min-width: 40px;
+  max-width: 40px;
+  height: 40px;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+}
+
+.topbar mdui-button[icon-only] .material-symbols-outlined,
+.topbar-actions mdui-button[icon-only] .material-symbols-outlined {
+  width: 24px;
+  height: 24px;
+  overflow: hidden;
+}
+
+a { color: rgb(var(--mdui-color-primary)); }
+.brand:hover, .brand:focus-visible { text-decoration: none; }
+
+.page { width: 100%; padding: 36px 34px; flex: 1 1 auto; }
+
+.intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  margin-bottom: 28px;
+}
+.intro-copy { min-width: 0; max-width: 760px; }
+.eyebrow {
+  color: rgb(var(--mdui-color-primary));
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  margin-bottom: 10px;
+}
+.intro h1 {
+  margin: 0 0 12px;
+  font-size: clamp(30px, 4vw, 46px);
+  line-height: 1.15;
+  letter-spacing: -.02em;
+}
+.intro p {
+  margin: 0;
+  color: rgb(var(--mdui-color-on-surface-variant));
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+/* 工作区：预览列 + 右侧工具列 */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 22px;
+  align-items: start;
+}
+.workspace > * { min-width: 0; }
+.preview-column {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 16px;
+  min-width: 0;
+  position: sticky;
+  top: 88px;
+  align-self: start;
+}
+.preview-column > .stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+.preview-column .canvas-wrap {
+  flex: 1 1 auto;
+  min-height: 200px;
+  min-width: 0;
+  max-width: 100%;
+}
+@media (min-width: 721px) {
+  .right {
+    max-height: calc(100vh - 88px - 36px);
+    overflow-y: auto;
+    /* 面板滚到底后继续滚动应带动整个页面，而不是把滚动锁在面板内 */
+    overscroll-behavior-y: auto;
+  }
+}
+
+@media (max-height: 620px) and (orientation: landscape) {
+  .topbar { min-height: 56px; padding-top: 0; padding-bottom: 0; }
+  .page { padding-top: 10px; padding-bottom: 10px; }
+  .intro { display: none; }
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 30vw);
+    gap: 14px;
+    height: calc(100vh - 76px);
+    min-height: 0;
+  }
+  .preview-column, .right { top: 66px; max-height: calc(100vh - 76px); }
+}
+.right > .panel { display: block; overflow: auto; min-height: 0; }
+.right .mobile-tabs { min-width: 0; }
+.mobile-delete-text { --mdui-comp-button-outlined-color: rgb(var(--mdui-color-error, 244, 143, 143)); }
+
+.panel, .stage {
+  display: block;
+  width: 100%;
+  padding: 18px;
+  --shape-corner: var(--mdui-shape-corner-large, 16px);
+}
+.stage { position: relative; }
+.stage-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.panel h2 { font-size: 14px; margin: 0 0 15px; }
+
+/* 画布容器与 3D 画布尺寸 */
+.canvas-wrap {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--mdui-shape-corner-medium, 12px);
+  background: rgb(var(--mdui-color-surface-container-highest));
+  height: 300px;
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  overscroll-behavior: auto;
+  touch-action: pan-y;
+}
+.canvas-wrap > div { width: 100%; height: 100%; }
+/* renderer.setSize 用 updateStyle=false，canvas 的 CSS 尺寸会退回 drawing buffer（容器 × dpr），
+   高 DPI / 横屏下比容器大，配合 overflow:auto 会出现滚动条；这里强制按容器自适应。 */
+.canvas-wrap canvas { display: block; width: 100%; height: 100%; }
+
+/* 字体转换 / 几何体构建期间的“渲染中”遮罩 */
+.canvas-rendering {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: none;
+  color: rgb(var(--mdui-color-on-surface));
+  font-size: 13px;
+  background: rgba(var(--mdui-color-surface-container-highest), 0.6);
+  border-radius: inherit;
+}
+.canvas-rendering-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid rgb(var(--mdui-color-outline-variant));
+  border-top-color: rgb(var(--mdui-color-primary));
+  animation: canvas-rendering-spin 0.8s linear infinite;
+  will-change: transform;
+}
+@keyframes canvas-rendering-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .canvas-rendering-spinner { animation-duration: 2.4s; }
+}
+
+/* 页脚：声明一行 + 链接一行（QQ群组、更多工具 固定在最前），链接统一常显下划线 */
+.site-footer {
+  width: 100%;
+  margin-top: auto;
+  padding: 20px 34px;
+  text-align: center;
+  color: rgb(var(--mdui-color-on-surface-variant));
+  border-top: 1px solid rgb(var(--mdui-color-outline-variant));
+  font-size: 13px;
+  line-height: 1.7;
+}
+.site-footer a, .footer-link { color: inherit; text-decoration: underline; }
+.footer-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.footer-link .material-symbols-outlined { font-size: 18px; }
+.footer-links { margin-top: 4px; }
+.footer-sep { margin: 0 .55em; }
+
+/* 字体选择器：许可标签（还原原站 antd Tag 的实色徽标样式） */
+.font-selector { display: block; width: 100%; }
+/* 让字体下拉菜单自身可滚动，而不是只能滚动整个页面 */
+.font-selector mdui-select::part(menu) {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.font-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.font-option-main { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.font-global-label { opacity: .7; }
+/* 下拉外部的许可徽标 / 删除按钮 */
+.font-selector-meta { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+
+.font-license-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 22px;
+  white-space: nowrap;
+  color: #fff;
+  cursor: help;
+}
+.font-license-orange { background: #fa8c16; }
+.font-license-success { background: #52c41a; }
+.font-license-error { background: #ff4d4f; }
+.font-license-blue { background: #1890ff; }
+.font-license-red { background: #f5222d; }
+.font-license-green { background: #52c41a; }
+.font-license-yellow { background: #fadb14; color: rgba(0, 0, 0, .85); }
+.font-license-gold { background: #faad14; }
+.font-license-cyan { background: #13c2c2; }
+.font-license-purple { background: #722ed1; }
+.font-license-magenta { background: #eb2f96; }
+.font-license-volcano { background: #fa541c; }
+.font-license-geekblue { background: #2f54eb; }
+.font-license-lime { background: #a0d911; color: rgba(0, 0, 0, .85); }
+
+/* 组件迁移通用类 */
+.settings-stack { display: grid; gap: 12px; }
+
+/* 分区折叠：纹理 / 叠加效果 */
+.section-collapse {
+  border: 1px solid rgb(var(--mdui-color-outline-variant));
+  border-radius: var(--mdui-shape-corner-medium, 12px);
+  background: rgb(var(--mdui-color-surface-container-low));
+  overflow: hidden;
+}
+.section-collapse-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  background: none;
+  color: rgb(var(--mdui-color-on-surface));
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.section-collapse-header:hover { background: rgb(var(--mdui-color-surface-container)); }
+.section-chevron { font-size: 22px; color: rgb(var(--mdui-color-on-surface-variant)); flex: 0 0 auto; }
+.section-collapse-body { padding: 4px 14px 14px; }
+
+/* 自定义纹理：面字段（标签在上、控件在下）+ header 颜色预览块 */
+.face-field { display: grid; gap: 6px; margin: 12px 0; }
+.face-field-label { font-size: 13px; color: rgb(var(--mdui-color-on-surface-variant)); }
+.face-swatch {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1px solid rgb(var(--mdui-color-outline-variant));
+  background-color: rgb(var(--mdui-color-surface-container-highest));
+  background-size: cover;
+  background-position: center;
+  margin-left: auto;
+}
+.material-face .section-collapse-body { display: block; }
+.setting-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.setting-field { flex: 1 1 180px; min-width: 0; }
+
+/* 数值设置：文字 + 拖动条 + 数字输入框 同一行 */
+.numeric-row { flex-wrap: nowrap; gap: 8px; }
+.numeric-label { flex: 0 0 60px; min-width: 60px; font-size: 12px; color: rgb(var(--mdui-color-on-surface-variant)); }
+.numeric-row mdui-slider { flex: 1 1 auto; min-width: 60px; }
+.numeric-row .numeric-input { flex: 0 0 72px; width: 72px; min-width: 0; }
+.settings-card { display: block; width: 100%; padding: 18px; --shape-corner: var(--mdui-shape-corner-large, 16px); }
+.text-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+}
+.text-panel-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.face-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-weight: 600; }
+.material-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 80px;
+  border: 1px solid rgb(var(--mdui-color-outline-variant));
+  border-radius: var(--mdui-shape-corner-medium, 12px);
+  background: rgb(var(--mdui-color-surface-container-low));
+}
+.preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.preset-item {
+  display: block;
+  min-height: 64px;
+  height: 64px;
+  padding: 0;
+  border-radius: var(--mdui-shape-corner-medium, 12px);
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+.preset-check {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  font-size: 18px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .7));
+}
+
+/* 预设选择对话框：原版风格场景模板 */
+.preset-dialog { --mdui-comp-dialog-min-width: 320px; }
+.preset-dialog-body { max-height: 60vh; overflow-y: auto; }
+.preset-dialog-hint {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: rgb(var(--mdui-color-on-surface-variant));
+}
+.workspace-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+.workspace-preset-card {
+  display: block;
+  padding: 8px;
+  --shape-corner: var(--mdui-shape-corner-medium, 12px);
+}
+.workspace-preset-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 68px;
+  border-radius: var(--mdui-shape-corner-small, 8px);
+  overflow: hidden;
+}
+.workspace-preset-preview-text {
+  max-width: 100%;
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+  font-family: "Minecraft Ten", "Consolas", monospace;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .55);
+}
+.workspace-preset-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  min-height: 20px;
+}
+.workspace-preset-name {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-preset-meta mdui-circular-progress { width: 18px; height: 18px; }
+.overlay-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+.overlay-grid > mdui-button {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+}
+.overlay-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 8px;
+  border: 1px solid rgb(var(--mdui-color-outline-variant));
+  border-radius: var(--mdui-shape-corner-small, 8px);
+  background: rgb(var(--mdui-color-surface-container-low));
+  cursor: pointer;
+}
+.overlay-option-label {
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+  color: rgb(var(--mdui-color-on-surface-variant));
+}
+.position-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.axis-input { flex: 1 1 80px; min-width: 0; }
+.drag-axis { color: rgb(var(--mdui-color-primary)); cursor: grab; }
+.color-field { display: flex; align-items: center; gap: 8px; }
+.color-row { display: flex; align-items: center; gap: 10px; }
+.color-field input[type="color"] {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgb(var(--mdui-color-outline-variant));
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+.color-field input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
+.color-field input[type="color"]::-webkit-color-swatch { border: none; border-radius: 6px; }
+.camera-panel { display: grid; gap: 12px; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.restore-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  gap: 8px;
+}
+.restore-banner-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.restore-banner-row .material-symbols-outlined {
+  flex: 0 0 auto;
+}
+.restore-banner-row span {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.restore-banner-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.restore-banner-actions .restore-banner-close {
+  margin-left: 24px;
+}
+
+.canvas-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgb(var(--mdui-color-surface-container));
+  box-shadow: var(--mdui-elevation-level1);
+}
+.canvas-toolbar-group { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+/* 2 字简称：默认隐藏，由 JS 按实际可用宽度切换显示 */
+.canvas-toolbar .btn-label-short { display: none; }
+.canvas-toolbar-group mdui-button[variant="filled"] {
+  --mdui-comp-button-filled-background-color: rgb(var(--mdui-color-primary-container, 255, 152, 0));
+  --mdui-comp-button-filled-text-color: rgb(var(--mdui-color-on-primary-container, 30, 20, 10));
+}
+.canvas-toolbar-group mdui-button[variant="filled"] .material-symbols-outlined {
+  color: rgb(var(--mdui-color-on-primary));
+}
+.more-dropdown { display: inline-flex; }
+/* 让 dropdown 弹层不被卡片圆角裁剪 */
+mdui-card.stage-card { overflow: visible; }
+/* 导出菜单：高度/宽度都不超出视口，超出时内部滚动 */
+.more-dropdown::part(panel) {
+  max-height: calc(100vh - 24px);
+  max-width: calc(100vw - 24px);
+  overflow-y: auto;
+}
+.canvas-toolbar .footer-link { margin-left: 2px; }
+.skill-markdown { line-height: 1.7; color: rgb(var(--mdui-color-on-surface)); }
+.skill-markdown a { color: rgb(var(--mdui-color-primary)); }
+
+.mobile-tabs { margin-top: 14px; }
+/* 文字列表：标签保持单行，超长用省略号；整体放不下时横向滚动，而不是换行或压窄 */
+.mobile-tabs::part(container) { justify-content: flex-start; }
+.mobile-tabs mdui-tab {
+  flex: 0 0 auto;
+  min-width: 3.5rem;
+}
+.mobile-tabs .tab-label {
+  display: block;
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mobile-add-text { margin-top: 10px; }
+.mobile-settings-panel { margin-top: 14px; }
+
+button:focus-visible, input:focus-visible, a:focus-visible {
+  outline: 2px solid rgb(var(--mdui-color-primary));
+  outline-offset: 2px;
+}
+mdui-button:not(:defined) {
+  display: inline-block;
+  opacity: .5;
+  padding: 12px 18px;
+  border: 1px solid currentColor;
+  border-radius: 20px;
+}
+.error { color: rgb(var(--mdui-color-error, 255, 180, 171)); }
+
+@media (max-width: 1050px) {
+  .workspace { grid-template-columns: minmax(0, 1fr) 300px; }
+}
+
+.tab-add-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tab-add-text .material-symbols-outlined { font-size: 18px; }
+
+@media (max-width: 720px) {
+  body { scrollbar-gutter: auto; }
+  html, body { overflow-x: clip; }
+  .topbar { min-height: 56px; gap: 10px; padding: 10px 12px; }
+  .brand { font-size: 18px; }
+  .topbar mdui-button[icon-only], .topbar-actions mdui-button[icon-only] {
+    flex-basis: 36px;
+    width: 36px;
+    min-width: 36px;
+    max-width: 36px;
+    height: 36px;
+  }
+  .topbar mdui-button[icon-only]::part(button), .topbar-actions mdui-button[icon-only]::part(button) {
+    width: 36px; min-width: 36px; max-width: 36px; height: 36px;
+  }
+  .topbar mdui-button[icon-only] .material-symbols-outlined,
+  .topbar-actions mdui-button[icon-only] .material-symbols-outlined { width: 20px; height: 20px; font-size: 20px; }
+  .page { padding: 20px 14px 24px; }
+  .intro {
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  .intro-copy { max-width: none; }
+  .intro h1 { font-size: 28px; line-height: 1.2; margin-bottom: 10px; }
+  .intro p { font-size: 14px; line-height: 1.65; }
+  .eyebrow { font-size: 11px; margin-bottom: 8px; }
+  .site-footer { padding: 14px 12px; font-size: 12px; }
+  /* 竖屏：预览区吸顶，选项卡紧跟其下吸顶，设置面板随页面滚动 */
+  .workspace { display: block; }
+  .preview-column {
+    position: sticky;
+    top: var(--mobile-topbar-h, 56px);
+    z-index: 6;
+    height: auto;
+    margin-bottom: 14px;
+    background: rgb(var(--mdui-color-background, 28, 27, 31));
+  }
+  .preview-column, .right { gap: 14px; }
+  .right {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    max-height: none;
+    padding-bottom: 14px;
+  }
+  /* 选项卡固定在预览区下方，删除按钮与设置面板从下面滚过。
+     z-index 必须低于预览区（6），否则会盖住预览区里弹出的下拉菜单 */
+  .right .mobile-tabs {
+    flex: 0 0 auto;
+    position: sticky;
+    top: calc(var(--mobile-topbar-h, 56px) + var(--mobile-preview-h, 0px));
+    z-index: 5;
+    background: rgb(var(--mdui-color-background, 28, 27, 31));
+  }
+  .right > .panel {
+    flex: 0 0 auto;
+    min-height: 0;
+  }
+  .right > .panel .settings-card { margin-bottom: 2px; }
+  .panel, .stage, .settings-card { padding: 14px; }
+  .panel h2 { margin-bottom: 10px; }
+  .stage-actions { gap: 8px 10px; }
+  .stage-actions mdui-button {
+    min-height: 40px;
+    --shape-corner: 20px;
+  }
+  .preview-column .canvas-wrap, .canvas-wrap { flex: 0 0 auto; height: auto; aspect-ratio: 16 / 9; min-height: 0; }
+  /* html 上的 zoom 会让 R3F 量到的宽度只有容器的 90%，画布右侧会空出一截，
+     这里强制铺满容器（宽高比一致，不会变形） */
+  .canvas-wrap canvas { width: 100% !important; height: 100% !important; }
+  .canvas-toolbar {
+    gap: 10px 12px;
+    margin-top: 16px;
+    padding: 12px;
+  }
+  .canvas-toolbar-group { gap: 8px 12px; }
+}
+
+/* 工具按钮按实际可用宽度逐级缩略：完整文字 → 2 字 → 单图标
+   （由 JS 测量是否换行后写在 data-label-mode 上，不依赖视口断点） */
+.canvas-toolbar[data-label-mode="short"] .btn-label { display: none; }
+.canvas-toolbar[data-label-mode="short"] .btn-label-short { display: inline; }
+
+.canvas-toolbar[data-label-mode="icon"] .btn-label,
+.canvas-toolbar[data-label-mode="icon"] .btn-label-short { display: none; }
+.canvas-toolbar[data-label-mode="icon"] .canvas-toolbar-group mdui-button {
+  flex: 0 0 40px;
+  width: 40px;
+  min-width: 40px;
+  max-width: 40px;
+  height: 40px;
+  padding: 0;
+  --shape-corner: 50%;
+}
+/* 隐藏文字后仍会保留按钮内部的 1rem 横向 padding 与 label 的左右内边距，
+   导致图标偏左，这里改成正方形图标按钮并隐藏空的 label 槽 */
+.canvas-toolbar[data-label-mode="icon"] .canvas-toolbar-group mdui-button::part(button) {
+  width: 40px;
+  min-width: 40px;
+  max-width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+}
+.canvas-toolbar[data-label-mode="icon"] .canvas-toolbar-group mdui-button::part(label) { display: none; }
+
+/* MDUI 自定义主色 #ff9800，与 React 版本 setColorScheme('#ff9800') 生成结果一致。
+   静态声明避免运行时注入样式在 WebKit 下触发 MDUI tooltip 异常。 */
+.mdui-custom-color-scheme-4294940672-0 {
+  --mdui-color-primary-light: 139, 80, 0;
+  --mdui-color-on-primary-light: 255, 255, 255;
+  --mdui-color-primary-container-light: 255, 220, 190;
+  --mdui-color-on-primary-container-light: 44, 22, 0;
+  --mdui-color-secondary-light: 114, 90, 66;
+  --mdui-color-on-secondary-light: 255, 255, 255;
+  --mdui-color-secondary-container-light: 255, 220, 190;
+  --mdui-color-on-secondary-container-light: 41, 24, 6;
+  --mdui-color-tertiary-light: 88, 99, 58;
+  --mdui-color-on-tertiary-light: 255, 255, 255;
+  --mdui-color-tertiary-container-light: 220, 232, 180;
+  --mdui-color-on-tertiary-container-light: 22, 30, 1;
+  --mdui-color-error-light: 186, 26, 26;
+  --mdui-color-on-error-light: 255, 255, 255;
+  --mdui-color-error-container-light: 255, 218, 214;
+  --mdui-color-on-error-container-light: 65, 0, 2;
+  --mdui-color-background-light: 255, 251, 255;
+  --mdui-color-on-background-light: 32, 27, 22;
+  --mdui-color-surface-light: 255, 251, 255;
+  --mdui-color-on-surface-light: 32, 27, 22;
+  --mdui-color-surface-variant-light: 242, 223, 209;
+  --mdui-color-on-surface-variant-light: 81, 69, 58;
+  --mdui-color-outline-light: 131, 116, 104;
+  --mdui-color-outline-variant-light: 213, 195, 181;
+  --mdui-color-shadow-light: 0, 0, 0;
+  --mdui-color-scrim-light: 0, 0, 0;
+  --mdui-color-inverse-surface-light: 53, 47, 43;
+  --mdui-color-inverse-on-surface-light: 250, 239, 231;
+  --mdui-color-inverse-primary-light: 255, 184, 112;
+  --mdui-color-surface-dim-light: 227, 216, 209;
+  --mdui-color-surface-bright-light: 255, 248, 245;
+  --mdui-color-surface-container-lowest-light: 255, 255, 255;
+  --mdui-color-surface-container-low-light: 253, 242, 234;
+  --mdui-color-surface-container-light: 247, 236, 228;
+  --mdui-color-surface-container-high-light: 241, 230, 223;
+  --mdui-color-surface-container-highest-light: 235, 224, 217;
+  --mdui-color-surface-tint-color-light: 139, 80, 0;
+  --mdui-color-primary-dark: 255, 184, 112;
+  --mdui-color-on-primary-dark: 74, 40, 0;
+  --mdui-color-primary-container-dark: 105, 60, 0;
+  --mdui-color-on-primary-container-dark: 255, 220, 190;
+  --mdui-color-secondary-dark: 225, 193, 164;
+  --mdui-color-on-secondary-dark: 64, 44, 24;
+  --mdui-color-secondary-container-dark: 89, 66, 44;
+  --mdui-color-on-secondary-container-dark: 255, 220, 190;
+  --mdui-color-tertiary-dark: 192, 204, 154;
+  --mdui-color-on-tertiary-dark: 43, 52, 16;
+  --mdui-color-tertiary-container-dark: 65, 75, 36;
+  --mdui-color-on-tertiary-container-dark: 220, 232, 180;
+  --mdui-color-error-dark: 255, 180, 171;
+  --mdui-color-on-error-dark: 105, 0, 5;
+  --mdui-color-error-container-dark: 147, 0, 10;
+  --mdui-color-on-error-container-dark: 255, 180, 171;
+  --mdui-color-background-dark: 32, 27, 22;
+  --mdui-color-on-background-dark: 235, 224, 217;
+  --mdui-color-surface-dark: 32, 27, 22;
+  --mdui-color-on-surface-dark: 235, 224, 217;
+  --mdui-color-surface-variant-dark: 81, 69, 58;
+  --mdui-color-on-surface-variant-dark: 213, 195, 181;
+  --mdui-color-outline-dark: 157, 142, 129;
+  --mdui-color-outline-variant-dark: 81, 69, 58;
+  --mdui-color-shadow-dark: 0, 0, 0;
+  --mdui-color-scrim-dark: 0, 0, 0;
+  --mdui-color-inverse-surface-dark: 235, 224, 217;
+  --mdui-color-inverse-on-surface-dark: 53, 47, 43;
+  --mdui-color-inverse-primary-dark: 139, 80, 0;
+  --mdui-color-surface-dim-dark: 23, 18, 14;
+  --mdui-color-surface-bright-dark: 62, 56, 51;
+  --mdui-color-surface-container-lowest-dark: 18, 13, 10;
+  --mdui-color-surface-container-low-dark: 32, 27, 22;
+  --mdui-color-surface-container-dark: 36, 31, 26;
+  --mdui-color-surface-container-high-dark: 46, 41, 36;
+  --mdui-color-surface-container-highest-dark: 58, 52, 47;
+  --mdui-color-surface-tint-color-dark: 255, 184, 112;
+  --mdui-color-primary: var(--mdui-color-primary-light);
+  --mdui-color-on-primary: var(--mdui-color-on-primary-light);
+  --mdui-color-primary-container: var(--mdui-color-primary-container-light);
+  --mdui-color-on-primary-container: var(--mdui-color-on-primary-container-light);
+  --mdui-color-secondary: var(--mdui-color-secondary-light);
+  --mdui-color-on-secondary: var(--mdui-color-on-secondary-light);
+  --mdui-color-secondary-container: var(--mdui-color-secondary-container-light);
+  --mdui-color-on-secondary-container: var(--mdui-color-on-secondary-container-light);
+  --mdui-color-tertiary: var(--mdui-color-tertiary-light);
+  --mdui-color-on-tertiary: var(--mdui-color-on-tertiary-light);
+  --mdui-color-tertiary-container: var(--mdui-color-tertiary-container-light);
+  --mdui-color-on-tertiary-container: var(--mdui-color-on-tertiary-container-light);
+  --mdui-color-error: var(--mdui-color-error-light);
+  --mdui-color-on-error: var(--mdui-color-on-error-light);
+  --mdui-color-error-container: var(--mdui-color-error-container-light);
+  --mdui-color-on-error-container: var(--mdui-color-on-error-container-light);
+  --mdui-color-background: var(--mdui-color-background-light);
+  --mdui-color-on-background: var(--mdui-color-on-background-light);
+  --mdui-color-surface: var(--mdui-color-surface-light);
+  --mdui-color-on-surface: var(--mdui-color-on-surface-light);
+  --mdui-color-surface-variant: var(--mdui-color-surface-variant-light);
+  --mdui-color-on-surface-variant: var(--mdui-color-on-surface-variant-light);
+  --mdui-color-outline: var(--mdui-color-outline-light);
+  --mdui-color-outline-variant: var(--mdui-color-outline-variant-light);
+  --mdui-color-shadow: var(--mdui-color-shadow-light);
+  --mdui-color-scrim: var(--mdui-color-scrim-light);
+  --mdui-color-inverse-surface: var(--mdui-color-inverse-surface-light);
+  --mdui-color-inverse-on-surface: var(--mdui-color-inverse-on-surface-light);
+  --mdui-color-inverse-primary: var(--mdui-color-inverse-primary-light);
+  --mdui-color-surface-dim: var(--mdui-color-surface-dim-light);
+  --mdui-color-surface-bright: var(--mdui-color-surface-bright-light);
+  --mdui-color-surface-container-lowest: var(--mdui-color-surface-container-lowest-light);
+  --mdui-color-surface-container-low: var(--mdui-color-surface-container-low-light);
+  --mdui-color-surface-container: var(--mdui-color-surface-container-light);
+  --mdui-color-surface-container-high: var(--mdui-color-surface-container-high-light);
+  --mdui-color-surface-container-highest: var(--mdui-color-surface-container-highest-light);
+  --mdui-color-surface-tint-color: var(--mdui-color-surface-tint-color-light);
+  color: rgb(var(--mdui-color-on-background));
+  background-color: rgb(var(--mdui-color-background));
+}
+
+.mdui-theme-dark .mdui-custom-color-scheme-4294940672-0,
+.mdui-theme-dark.mdui-custom-color-scheme-4294940672-0 {
+  --mdui-color-primary: var(--mdui-color-primary-dark);
+  --mdui-color-on-primary: var(--mdui-color-on-primary-dark);
+  --mdui-color-primary-container: var(--mdui-color-primary-container-dark);
+  --mdui-color-on-primary-container: var(--mdui-color-on-primary-container-dark);
+  --mdui-color-secondary: var(--mdui-color-secondary-dark);
+  --mdui-color-on-secondary: var(--mdui-color-on-secondary-dark);
+  --mdui-color-secondary-container: var(--mdui-color-secondary-container-dark);
+  --mdui-color-on-secondary-container: var(--mdui-color-on-secondary-container-dark);
+  --mdui-color-tertiary: var(--mdui-color-tertiary-dark);
+  --mdui-color-on-tertiary: var(--mdui-color-on-tertiary-dark);
+  --mdui-color-tertiary-container: var(--mdui-color-tertiary-container-dark);
+  --mdui-color-on-tertiary-container: var(--mdui-color-on-tertiary-container-dark);
+  --mdui-color-error: var(--mdui-color-error-dark);
+  --mdui-color-on-error: var(--mdui-color-on-error-dark);
+  --mdui-color-error-container: var(--mdui-color-error-container-dark);
+  --mdui-color-on-error-container: var(--mdui-color-on-error-container-dark);
+  --mdui-color-background: var(--mdui-color-background-dark);
+  --mdui-color-on-background: var(--mdui-color-on-background-dark);
+  --mdui-color-surface: var(--mdui-color-surface-dark);
+  --mdui-color-on-surface: var(--mdui-color-on-surface-dark);
+  --mdui-color-surface-variant: var(--mdui-color-surface-variant-dark);
+  --mdui-color-on-surface-variant: var(--mdui-color-on-surface-variant-dark);
+  --mdui-color-outline: var(--mdui-color-outline-dark);
+  --mdui-color-outline-variant: var(--mdui-color-outline-variant-dark);
+  --mdui-color-shadow: var(--mdui-color-shadow-dark);
+  --mdui-color-scrim: var(--mdui-color-scrim-dark);
+  --mdui-color-inverse-surface: var(--mdui-color-inverse-surface-dark);
+  --mdui-color-inverse-on-surface: var(--mdui-color-inverse-on-surface-dark);
+  --mdui-color-inverse-primary: var(--mdui-color-inverse-primary-dark);
+  --mdui-color-surface-dim: var(--mdui-color-surface-dim-dark);
+  --mdui-color-surface-bright: var(--mdui-color-surface-bright-dark);
+  --mdui-color-surface-container-lowest: var(--mdui-color-surface-container-lowest-dark);
+  --mdui-color-surface-container-low: var(--mdui-color-surface-container-low-dark);
+  --mdui-color-surface-container: var(--mdui-color-surface-container-dark);
+  --mdui-color-surface-container-high: var(--mdui-color-surface-container-high-dark);
+  --mdui-color-surface-container-highest: var(--mdui-color-surface-container-highest-dark);
+  --mdui-color-surface-tint-color: var(--mdui-color-surface-tint-color-dark);
+}
+
+@media (prefers-color-scheme: dark) {
+  .mdui-theme-auto .mdui-custom-color-scheme-4294940672-0,
+  .mdui-theme-auto.mdui-custom-color-scheme-4294940672-0 {
+    --mdui-color-primary: var(--mdui-color-primary-dark);
+    --mdui-color-on-primary: var(--mdui-color-on-primary-dark);
+    --mdui-color-primary-container: var(--mdui-color-primary-container-dark);
+    --mdui-color-on-primary-container: var(--mdui-color-on-primary-container-dark);
+    --mdui-color-secondary: var(--mdui-color-secondary-dark);
+    --mdui-color-on-secondary: var(--mdui-color-on-secondary-dark);
+    --mdui-color-secondary-container: var(--mdui-color-secondary-container-dark);
+    --mdui-color-on-secondary-container: var(--mdui-color-on-secondary-container-dark);
+    --mdui-color-tertiary: var(--mdui-color-tertiary-dark);
+    --mdui-color-on-tertiary: var(--mdui-color-on-tertiary-dark);
+    --mdui-color-tertiary-container: var(--mdui-color-tertiary-container-dark);
+    --mdui-color-on-tertiary-container: var(--mdui-color-on-tertiary-container-dark);
+    --mdui-color-error: var(--mdui-color-error-dark);
+    --mdui-color-on-error: var(--mdui-color-on-error-dark);
+    --mdui-color-error-container: var(--mdui-color-error-container-dark);
+    --mdui-color-on-error-container: var(--mdui-color-on-error-container-dark);
+    --mdui-color-background: var(--mdui-color-background-dark);
+    --mdui-color-on-background: var(--mdui-color-on-background-dark);
+    --mdui-color-surface: var(--mdui-color-surface-dark);
+    --mdui-color-on-surface: var(--mdui-color-on-surface-dark);
+    --mdui-color-surface-variant: var(--mdui-color-surface-variant-dark);
+    --mdui-color-on-surface-variant: var(--mdui-color-on-surface-variant-dark);
+    --mdui-color-outline: var(--mdui-color-outline-dark);
+    --mdui-color-outline-variant: var(--mdui-color-outline-variant-dark);
+    --mdui-color-shadow: var(--mdui-color-shadow-dark);
+    --mdui-color-scrim: var(--mdui-color-scrim-dark);
+    --mdui-color-inverse-surface: var(--mdui-color-inverse-surface-dark);
+    --mdui-color-inverse-on-surface: var(--mdui-color-inverse-on-surface-dark);
+    --mdui-color-inverse-primary: var(--mdui-color-inverse-primary-dark);
+    --mdui-color-surface-dim: var(--mdui-color-surface-dim-dark);
+    --mdui-color-surface-bright: var(--mdui-color-surface-bright-dark);
+    --mdui-color-surface-container-lowest: var(--mdui-color-surface-container-lowest-dark);
+    --mdui-color-surface-container-low: var(--mdui-color-surface-container-low-dark);
+    --mdui-color-surface-container: var(--mdui-color-surface-container-dark);
+    --mdui-color-surface-container-high: var(--mdui-color-surface-container-high-dark);
+    --mdui-color-surface-container-highest: var(--mdui-color-surface-container-highest-dark);
+    --mdui-color-surface-tint-color: var(--mdui-color-surface-tint-color-dark);
+  }
+}
+
+/* 原版方块纹理标签页 */
+.block-texture-panel { display: grid; gap: 12px; }
+.block-texture-search { width: 100%; }
+.block-texture-status {
+  min-height: 20px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: rgb(var(--mdui-color-on-surface-variant));
+}
+.block-texture-status[data-state="error"] { color: rgb(var(--mdui-color-error, 255, 180, 171)); }
+.block-texture-toolbar {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgb(var(--mdui-color-outline-variant));
+  border-radius: var(--mdui-shape-corner-medium, 12px);
+  background: rgb(var(--mdui-color-surface-container-low));
+}
+.block-texture-toolbar[hidden] { display: none; }
+.block-texture-current { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.block-texture-preview {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  border: 1px solid rgb(var(--mdui-color-outline-variant));
+  image-rendering: pixelated;
+  object-fit: contain;
+  background-color: rgb(var(--mdui-color-surface-container-lowest));
+  background-image:
+    linear-gradient(45deg, rgba(128, 128, 128, .22) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(128, 128, 128, .22) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(128, 128, 128, .22) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(128, 128, 128, .22) 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+}
+.block-texture-current-meta { display: grid; gap: 2px; min-width: 0; }
+.block-texture-current-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+.block-texture-current-id {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: rgb(var(--mdui-color-on-surface-variant));
+}
+.block-texture-faces { display: flex; flex-wrap: wrap; gap: 6px; }
+.block-texture-face {
+  padding: 4px 10px;
+  border: 1px solid rgb(var(--mdui-color-outline));
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  cursor: pointer;
+}
+.block-texture-face:hover { background: rgba(128, 128, 128, .12); }
+.block-texture-face[aria-pressed="true"] {
+  border-color: rgb(var(--mdui-color-primary));
+  background: rgb(var(--mdui-color-primary-container));
+  color: rgb(var(--mdui-color-on-primary-container));
+}
+.block-texture-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.block-texture-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  align-content: start;
+  gap: 8px;
+  max-height: 320px;
+  overflow: auto;
+  padding-right: 4px;
+}
+.block-texture-item {
+  width: auto;
+  min-width: 0;
+  padding: 8px 6px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  border: 1px solid rgb(var(--mdui-color-outline-variant));
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.block-texture-item:hover { background: rgb(var(--mdui-color-surface-container)); }
+.block-texture-item[aria-pressed="true"] {
+  border-color: rgb(var(--mdui-color-primary));
+  box-shadow: 0 0 0 1px rgb(var(--mdui-color-primary)) inset;
+}
+.block-texture-thumb {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+  object-fit: contain;
+}
+.block-texture-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.block-texture-sentinel { grid-column: 1 / -1; height: 1px; }
+
+/* 纹理密度：仅在材质含方块贴图时出现，紧跟描边大小 */
+.block-density-row[hidden] { display: none; }
+.block-density-row .numeric-label { flex: 0 0 84px; min-width: 84px; }

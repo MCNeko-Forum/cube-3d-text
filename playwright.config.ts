@@ -1,17 +1,38 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
+
+const HTTPS_PORT = 9668;
+const HTTP_PORT = 9667;
 
 export default defineConfig({
   testDir: "./tests",
+  timeout: 60_000,
+  workers: 2,
   use: {
-    baseURL: "http://127.0.0.1:4179",
-    browserName: "chromium",
+    baseURL: `https://localhost:${HTTPS_PORT}`,
     acceptDownloads: true,
-    launchOptions: { args: ["--enable-webgl", "--enable-unsafe-swiftshader"] },
+    ignoreHTTPSErrors: true,
   },
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        launchOptions: { args: ["--enable-webgl", "--enable-unsafe-swiftshader"] },
+      },
+    },
+    {
+      name: "firefox",
+      use: { ...devices["Desktop Firefox"] },
+    },
+    {
+      name: "webkit",
+      use: { ...devices["Desktop Safari"] },
+    },
+  ],
   webServer: {
-    command: "yarn dev --host 127.0.0.1 --port 4179 --strictPort",
-    url: "http://127.0.0.1:4179",
-    reuseExistingServer: !process.env.CI,
+    command: "node server.js",
+    url: `http://localhost:${HTTP_PORT}/__playwright_ready`,
     timeout: 120000,
+    reuseExistingServer: true,
   },
 });
