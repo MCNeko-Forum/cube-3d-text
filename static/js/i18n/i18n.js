@@ -18,6 +18,12 @@ const LEGACY_LANGUAGE_ALIASES = {
   ja_jp: 'ja', ko_kr: 'ko', en_us: 'en_us', de_de: 'de', ru_ru: 'ru', id_id: 'id',
 };
 const I18N_BASE = 'static/js/i18n/';
+// Open Graph 的 og:locale 取值，与壁纸生成器的 SEO 规则一致
+const OG_LOCALES = {
+  zh_hans: 'zh_CN', zh_meme: 'zh_CN', zh_hant: 'zh_TW', yue: 'yue_HK',
+  lzh: 'lzh', lzh_hans: 'lzh_Hans', ja: 'ja_JP', ko: 'ko_KR',
+  en_us: 'en_US', ru: 'ru_RU', id: 'id_ID', de: 'de_DE'
+};
 
 let currentLang = '';
 const dictionaries = new Map();
@@ -140,8 +146,20 @@ function applySeo() {
   setMeta('meta[name="description"]', 'name', description, 'description');
   setMeta('meta[name="keywords"]', 'name', keywords, 'keywords');
   setMeta('meta[property="og:title"]', 'property', fullTitle || title, 'og:title');
-  setMeta('meta[name="twitter:title"]', 'name', fullTitle || title, 'twitter:title');
   setMeta('meta[property="og:description"]', 'property', description, 'og:description');
+  setMeta('meta[property="og:site_name"]', 'property', title, 'og:site_name');
+  setMeta('meta[property="og:locale"]', 'property', OG_LOCALES[currentLang], 'og:locale');
+  setMeta('meta[name="twitter:title"]', 'name', fullTitle || title, 'twitter:title');
+  setMeta('meta[name="twitter:description"]', 'name', description, 'twitter:description');
+  const structured = document.getElementById('structuredData');
+  if (structured) {
+    try {
+      const data = JSON.parse(structured.textContent);
+      data.name = title;
+      data.description = description;
+      structured.textContent = JSON.stringify(data);
+    } catch { /* JSON-LD 解析失败时保留静态内容 */ }
+  }
 }
 
 // 同时支持本项目的 data-i18n-attr 与参考项目的 data-i18n-* 属性。
@@ -166,6 +184,10 @@ function bindStaticText(root = document) {
     const attr = element.getAttribute('data-i18n-attr');
     if (attr) element.setAttribute(attr, t(key, params));
     else element.textContent = t(key, params);
+  }
+  // 含标签的文案（例如页脚署名里的链接）按 HTML 写入，避免显示成纯文本
+  for (const element of root.querySelectorAll('[data-i18n-html]')) {
+    element.innerHTML = t(element.getAttribute('data-i18n-html'), readParams(element));
   }
   for (const property of ['aria-label', 'title', 'content', 'label', 'headline', 'helper', 'placeholder']) {
     for (const element of root.querySelectorAll(`[data-i18n-${property}]`)) {

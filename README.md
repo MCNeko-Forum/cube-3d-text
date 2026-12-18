@@ -1,10 +1,10 @@
 # Cube 3D Text
 
-[中文README](./README_CN.md)
+**English** | [简体中文](readme/README_ZH_HANS.md) | [梗体中文](readme/README_ZH_MEME.md) | [繁體中文](readme/README_ZH_HANT.md) | [粵語](readme/README_YUE.md) | [日本語](readme/README_JA.md) | [한국어](readme/README_KO.md) | [Русский](readme/README_RU.md) | [Bahasa Indonesia](readme/README_ID.md) | [Deutsch](readme/README_DE.md)
 
-[如何贡献纹理？](./CONTRIBUTING.md)
+[How to contribute textures?](./CONTRIBUTING.md)
 
-This is an online tool for creating **Minecraft**-style 3D text, built with **React** + **Three.js**.  
+This is an online tool for creating **Minecraft**-style 3D text, built with **React** + **Three.js**.
 It offers multiple features that help quickly generate various 3D text effects.
 
 **Live Demo: [Cube 3D Text](https://3dtext.easecation.net/)**
@@ -45,6 +45,7 @@ It offers multiple features that help quickly generate various 3D text effects.
 ## Quick Start
 
 ### 1. Clone the repo and install dependencies (using yarn)
+
 ```bash
 git clone https://github.com/EaseCation/cube-3d-text.git
 cd cube-3d-text
@@ -52,19 +53,24 @@ yarn
 ```
 
 ### 2. Start the local server
+
 ```bash
 yarn dev
 ```
+
 This starts an HTTPS server on port 9668 (HTTP on 9667 redirects to HTTPS).
 Open https://localhost:9668 in a browser. No Vite dev server or bundler is involved.
 
 ### 3. Deploy
+
 ```bash
 yarn build
 ```
+
 This copies the whole project into `deploy/tools/3dtext/`. You can also upload the repository root directly to a static server; the pages run as-is with no build output.
 
-# Tech Stack
+## Tech Stack
+
 - Native HTML / CSS / ES Modules
 - Three.js: 3D rendering, modeling, lighting, camera control, etc.
 - MDUI 2: UI components and snackbars
@@ -72,6 +78,6 @@ This copies the whole project into `deploy/tools/3dtext/`. You can also upload t
 
 If any issues arise during use or development, feel free to open an Issue. Thank you for your support!
 
-# License
+## License
 
 MIT License

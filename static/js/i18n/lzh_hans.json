@@ -163,6 +163,7 @@
   "projectExportSuccess": "其项已出为JSON之档",
   "projectImportSuccess": "其项入之已成",
   "qqGroup": "QQ群组",
+  "footerOperated": "由 <a href=\"https://meowco.cn\" target=\"_blank\" rel=\"nofollow noopener\">MeowcoQAQ</a> 掌之",
   "readFileFailed": "读档未成",
   "readProjectFileFailed": "读档未成",
   "rendering": "绘制中...",

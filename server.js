@@ -44,19 +44,53 @@ app.use((req, res) => {
   res.sendFile(path.join(root, "index.html"));
 });
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  https
-    .createServer(
-      {
-        key: fs.readFileSync(KEY_PATH),
-        cert: fs.readFileSync(CERT_PATH),
-      },
-      app,
-    )
-    .listen(HTTPS_PORT, () => {
-      console.log(`HTTPS: https://localhost:${HTTPS_PORT}`);
+// HTTP 入口：按请求主机名跳 HTTPS；HTTPS 不可用时保留在 HTTP（不跳转）
+function createHttpEntry(httpsPort, serve) {
+  const probeCache = new Map();
+  const probeHttps = (host) => new Promise((resolve) => {
+    const req = https.request({ host, port: httpsPort, path: "/", method: "HEAD", rejectUnauthorized: false, timeout: 1500 }, (res) => {
+      res.resume();
+      resolve(true);
     });
+    req.on("error", () => resolve(false));
+    req.on("timeout", () => { req.destroy(); resolve(false); });
+    req.end();
+  });
+  const isHttpsAvailable = (host) => {
+    const cached = probeCache.get(host);
+    if (cached && Date.now() - cached.at < 2000) return cached.promise;
+    const promise = probeHttps(host);
+    probeCache.set(host, { at: Date.now(), promise });
+    return promise;
+  };
+  return (req, res) => {
+    const host = (req.headers.host || "localhost").replace(/:\d+$/, "");
+    void isHttpsAvailable(host).then((available) => {
+      if (!available) return serve(req, res);
+      res.writeHead(302, { Location: `https://${host}:${httpsPort}${req.url || "/"}` });
+      res.end();
+    });
+  };
+}
 
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (fs.existsSync(KEY_PATH) && fs.existsSync(CERT_PATH)) {
+    https
+      .createServer(
+        {
+          key: fs.readFileSync(KEY_PATH),
+          cert: fs.readFileSync(CERT_PATH),
+        },
+        app,
+      )
+      .listen(HTTPS_PORT, () => {
+        console.log(`HTTPS: https://localhost:${HTTPS_PORT}`);
+      });
+  } else {
+    console.warn(`证书不存在（${KEY_PATH} / ${CERT_PATH}），仅启用 HTTP: http://localhost:${HTTP_PORT}`);
+  }
+
+  const httpEntry = createHttpEntry(HTTPS_PORT, app);
   http
     .createServer((req, res) => {
       if (req.url === "/__playwright_ready") {
@@ -64,10 +98,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         res.end("ok");
         return;
       }
-      res.writeHead(301, { Location: `https://localhost:${HTTPS_PORT}${req.url || "/"}` });
-      res.end();
+      httpEntry(req, res);
     })
     .listen(HTTP_PORT, () => {
-      console.log(`HTTP redirect: http://localhost:${HTTP_PORT}`);
+      console.log(`HTTP: http://localhost:${HTTP_PORT}（按主机名跳 HTTPS，HTTPS 不可用时保留 HTTP）`);
     });
 }

@@ -1,17 +1,17 @@
-import { appStore } from './core/store.js';
-import { appEvents } from './core/events.js';
-import { materialLoader } from './core/material-loader.js';
-import { materialGradientMediumYellow, materialGradientLightBlue } from './core/preset-materials.js';
-import { WORKSPACE_PRESETS, buildPresetTexts, loadPresetMaterial } from './core/presets.js';
+import { appStore } from '../core/store.js';
+import { appEvents } from '../core/events.js';
+import { materialLoader } from '../core/material-loader.js';
+import { materialGradientMediumYellow, materialGradientLightBlue } from '../core/preset-materials.js';
+import { WORKSPACE_PRESETS, buildPresetTexts, loadPresetMaterial } from '../core/presets.js';
 import {
   exportWorkspace,
   importWorkspaceFromFile,
   loadWorkspaceFromLocalStorage,
   saveWorkspaceToLocalStorage,
-} from './core/workspace.js';
-import { loadSkillDocs } from './core/skill-docs.js';
-import { builtinFontsMap, builtinFontsTextureYOffset } from './scene/fonts.js';
-import { remoteFontsMap } from './scene/remote-fonts.js';
+} from '../core/workspace.js';
+import { loadSkillDocs } from '../core/skill-docs.js';
+import { builtinFontsMap, builtinFontsTextureYOffset } from '../scene/fonts.js';
+import { remoteFontsMap } from '../scene/remote-fonts.js';
 
 const CJK_FONT_ID = 'Fusion Pixel 10px';
 const LATIN_FONT_ID = 'Minecraft Ten';
@@ -179,7 +179,7 @@ async function pushTexts() {
     overlay.id = 'canvas-rendering';
     overlay.setAttribute('role', 'status');
     overlay.setAttribute('aria-live', 'polite');
-    overlay.append(element('span', 'canvas-rendering-spinner'));
+    overlay.append(element('mdui-circular-progress', 'canvas-rendering-spinner'));
     overlay.append(element('span', '', lang('rendering')));
     host?.parentElement?.append(overlay);
   }
@@ -747,7 +747,7 @@ async function init() {
   if (controller.renderMode) {
     document.body.classList.add('render-mode');
     query('#restore-banner')?.remove();
-    await import('./core/title-render.js');
+    await import('../core/title-render.js');
     return;
   }
   document.body.classList.remove('render-mode');

@@ -111,11 +111,13 @@ export function mountTextSettingsPanel(element, options = {}) {
   };
 
   const collapse = (titleKey, open, onToggle, bodyBuilder) => {
-    const wrap = document.createElement('div');
+    const wrap = document.createElement('mdui-collapse');
     wrap.className = `section-collapse ${open ? 'open' : ''}`;
-    const header = document.createElement('button');
-    header.type = 'button';
+    const item = document.createElement('mdui-collapse-item');
+    item.setAttribute('value', titleKey);
+    const header = document.createElement('div');
     header.className = 'section-collapse-header';
+    header.setAttribute('slot', 'header');
     header.setAttribute('aria-expanded', String(open));
     const chevron = document.createElement('span');
     chevron.className = 'material-symbols-outlined section-chevron';
@@ -123,14 +125,20 @@ export function mountTextSettingsPanel(element, options = {}) {
     const title = i18nText(document.createElement('span'), titleKey);
     title.className = 'section-collapse-title';
     header.append(chevron, title);
-    header.addEventListener('click', () => onToggle());
-    wrap.append(header);
+    item.append(header);
     if (open) {
       const body = document.createElement('div');
       body.className = 'section-collapse-body';
       bodyBuilder(body);
-      wrap.append(body);
+      item.append(body);
     }
+    wrap.append(item);
+    wrap.value = open ? [titleKey] : [];
+    wrap.addEventListener('change', e => {
+      if (e.target !== wrap) return;
+      const values = Array.isArray(wrap.value) ? wrap.value : [wrap.value];
+      onToggle(values.includes(titleKey));
+    });
     return wrap;
   };
 
@@ -305,7 +313,7 @@ export function mountTextSettingsPanel(element, options = {}) {
 
     // 材质折叠
     stack.append(collapse('texture', textureOpen,
-      () => { textureOpen = !textureOpen; render(); },
+      next => { textureOpen = next; render(); },
       body => {
         const tabs = document.createElement('mdui-tabs');
         tabs.setAttribute('value', materialType);
@@ -365,7 +373,7 @@ export function mountTextSettingsPanel(element, options = {}) {
 
     // overlay 折叠
     stack.append(collapse('overlay.title', overlayOpen,
-      () => { overlayOpen = !overlayOpen; render(); },
+      next => { overlayOpen = next; render(); },
       body => {
         // 叠加纹理预览脚本较大，只有展开叠加效果时才加载。
         void import('./overlay-panel.js').then(({ mountOverlayPanel }) => {

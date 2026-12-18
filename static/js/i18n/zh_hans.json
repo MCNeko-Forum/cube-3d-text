@@ -163,6 +163,7 @@
   "projectExportSuccess": "项目已导出为JSON文件",
   "projectImportSuccess": "项目导入成功",
   "footerFirst": "声明：本站与微软公司和 Mojang 无任何从属关系",
+  "footerOperated": "由 <a href=\"https://meowco.cn\" target=\"_blank\" rel=\"nofollow noopener\">MeowcoQAQ</a> 运营",
   "qqGroup": "QQ群组",
   "readFileFailed": "读取文件失败",
   "readProjectFileFailed": "读取文件失败",

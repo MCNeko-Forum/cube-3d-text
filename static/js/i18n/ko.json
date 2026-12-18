@@ -163,6 +163,7 @@
   "projectExportSuccess": "프로젝트를 JSON 파일로 내보냈습니다",
   "projectImportSuccess": "프로젝트를 가져왔습니다",
   "footerFirst": "고지: 이 사이트는 Microsoft 및 Mojang과 어떠한 제휴 관계도 없습니다",
+  "footerOperated": "<a href=\"https://meowco.cn\" target=\"_blank\" rel=\"nofollow noopener\">MeowcoQAQ</a>가 운영합니다",
   "qqGroup": "QQ 그룹",
   "readFileFailed": "파일 읽기 실패",
   "readProjectFileFailed": "파일 읽기 실패",

@@ -18,25 +18,33 @@
     <script defer src="./static/js/i18n/simplified.js"></script>
     <script defer src="./static/js/i18n/i18n.js"></script>
     <script type="module" src="./static/js/app.js"></script>
-    <script type="module" src="./static/js/app-shell.js"></script>
     <style>
       @media (max-width: 720px) {
         html { zoom: .94; }
       }
     </style>
     <title>我的世界3D标题生成器 - Minecraft(我的世界)MCNeko中文论坛</title>
-    <meta name="description" content="免费在线制作Minecraft风格 3D 标题，支持文字、材质、渐变与相机视角，一键导出图片和 3D 模型。" />
-    <meta name="keywords" content="Minecraft,3D标题,标题生成器,Minecraft,立体文字,在线制作,图片导出,模型导出" />
-    <meta property="og:title" content="我的世界3D标题生成器 - Minecraft(我的世界)MCNeko中文论坛" />
-    <meta property="og:description" content="免费在线制作Minecraft风格 3D 标题，支持文字、材质、渐变与相机视角，一键导出图片和 3D 模型。" />
+    <meta name="description" content="免费在线制作我的世界风格 3D 标题，支持文字、材质、渐变与相机视角，一键导出图片和 3D 模型。" />
+    <meta name="keywords" content="我的世界,3D标题,标题生成器,我的世界,立体文字,在线制作,图片导出,模型导出" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://www.mcneko.com/tools/3dtext/" />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="我的世界3D标题生成器" />
+    <meta property="og:url" content="https://www.mcneko.com/tools/3dtext/" />
+    <meta property="og:title" content="我的世界3D标题生成器 - Minecraft(我的世界)MCNeko中文论坛" />
+    <meta property="og:description" content="免费在线制作我的世界风格 3D 标题，支持文字、材质、渐变与相机视角，一键导出图片和 3D 模型。" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="我的世界3D标题生成器 - Minecraft(我的世界)MCNeko中文论坛" />
+    <meta name="twitter:description" content="免费在线制作我的世界风格 3D 标题，支持文字、材质、渐变与相机视角，一键导出图片和 3D 模型。" />
+    <script id="structuredData" type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"我的世界3D标题生成器","url":"https://www.mcneko.com/tools/3dtext/","description":"免费在线制作我的世界风格 3D 标题，支持文字、材质、渐变与相机视角，一键导出图片和 3D 模型。","applicationCategory":"DesignApplication","operatingSystem":"Web","isAccessibleForFree":true,"inLanguage":["zh-CN","zh-TW","yue-Hant-HK","lzh-Hant","lzh-Hans","ja-JP","ko-KR","en-US","ru-RU","id-ID","de-DE"]}</script>
   </head>
   <body>
     <!-- 无脚本兜底：服务端会按 ?lang= 把这里改写成对应语言，页面脚本挂载后不影响界面 -->
     <noscript>
       <div class="noscript-seo">
-        <h1 data-i18n="seo.title">我的世界3D标题生成器</h1>
-        <p data-i18n="seo.description">免费在线制作Minecraft风格 3D 标题，支持文字、材质、渐变与相机视角，一键导出图片和 3D 模型。</p>
+        <h2 data-i18n="seo.title">我的世界3D标题生成器</h2>
+        <p data-i18n="seo.description">免费在线制作我的世界风格 3D 标题，支持文字、材质、渐变与相机视角，一键导出图片和 3D 模型。</p>
         <p><a href="/tools/" data-i18n="moreTools">更多工具</a></p>
       </div>
     </noscript>
@@ -74,7 +82,7 @@
         <div class="intro">
           <div class="intro-copy">
             <div class="eyebrow">CREATE · CUSTOMIZE · EXPORT</div>
-            <h1>Cube 3D Text</h1>
+            <h1 data-i18n="seo.title">我的世界3D标题生成器</h1>
           </div>
         </div>
 
@@ -98,7 +106,7 @@
               <div class="canvas-wrap" id="canvas-wrap">
                 <div id="canvas-host" class="canvas-host"></div>
                 <div class="canvas-rendering" id="canvas-rendering" role="status" aria-live="polite" hidden>
-                  <span class="canvas-rendering-spinner" aria-hidden="true"></span>
+                  <mdui-circular-progress class="canvas-rendering-spinner" aria-hidden="true"></mdui-circular-progress>
                   <span data-i18n="rendering">渲染中...</span>
                 </div>
               </div>
@@ -187,6 +195,7 @@
           <span class="footer-sep" aria-hidden="true">|</span>
           <a class="footer-link" href="https://github.com/MCNeko-Forum/cube-3d-text" target="_blank" rel="noopener noreferrer" data-i18n="githubRepoFork" data-i18n-aria-label="githubRepoFork" data-i18n-title="githubRepoFork" aria-label="GitHub(改版)" title="GitHub(改版)">GitHub(改版)</a>
         </div>
+        <div class="footer-operated" data-i18n-html="footerOperated">由 <a href="https://meowco.cn" target="_blank" rel="nofollow noopener">MeowcoQAQ</a> 运营</div>
       </footer>
 
       <mdui-dialog id="skill-dialog" class="skill-dialog" role="dialog" data-i18n-headline="aiSkill.title" data-i18n-aria-label="aiSkill.title" aria-label="AI 制作 Skill" headline="AI 制作 Skill" close-on-esc close-on-overlay-click>
