@@ -2,12 +2,12 @@
 
 [English](../README.md) | [简体中文](README_ZH_HANS.md) | [梗体中文](README_ZH_MEME.md) | [繁體中文](README_ZH_HANT.md) | [粵語](README_YUE.md) | [日本語](README_JA.md) | [한국어](README_KO.md) | **Русский** | [Bahasa Indonesia](README_ID.md) | [Deutsch](README_DE.md)
 
+**Онлайн-демо**: <https://www.mcneko.com/tools/3dtext/>
+
 [Как предложить текстуры?](../CONTRIBUTING.md)
 
 Это онлайн-инструмент для создания 3D-текста в стиле **Minecraft**, написанный на **React** + **Three.js**.
 Он поддерживает множество функций, помогающих быстро создавать различные эффекты объёмного текста.
-
-**Онлайн-демо: [Cube 3D Text](https://3dtext.easecation.net/)**
 
 ![Cube 3D Text](../preview.png)
 

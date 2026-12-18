@@ -2,12 +2,12 @@
 
 [English](../README.md) | **简体中文** | [梗体中文](README_ZH_MEME.md) | [繁體中文](README_ZH_HANT.md) | [粵語](README_YUE.md) | [日本語](README_JA.md) | [한국어](README_KO.md) | [Русский](README_RU.md) | [Bahasa Indonesia](README_ID.md) | [Deutsch](README_DE.md)
 
+**在线使用**：<https://www.mcneko.com/tools/3dtext/>
+
 [如何贡献纹理？](../CONTRIBUTING.md)
 
 这是一个在线制作 **Minecraft** 风格立体文字的工具，使用 **React** + **Three.js** 编写。
 它支持多种功能和特性，帮助你快速生成各种 3D 文字效果。
-
-**在线体验地址：[Cube 3D Text](https://3dtext.easecation.net/)**
 
 ![Cube 3D Text](../preview.png)
 

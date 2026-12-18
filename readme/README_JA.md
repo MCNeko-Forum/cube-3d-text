@@ -2,12 +2,12 @@
 
 [English](../README.md) | [简体中文](README_ZH_HANS.md) | [梗体中文](README_ZH_MEME.md) | [繁體中文](README_ZH_HANT.md) | [粵語](README_YUE.md) | **日本語** | [한국어](README_KO.md) | [Русский](README_RU.md) | [Bahasa Indonesia](README_ID.md) | [Deutsch](README_DE.md)
 
+**オンラインデモ**：<https://www.mcneko.com/tools/3dtext/>
+
 [テクスチャの提供方法](../CONTRIBUTING.md)
 
 **Minecraft** 風の 3D テキストをオンラインで作成できるツールです。**React** + **Three.js** で構築されています。
 さまざまな 3D テキスト効果をすばやく生成できる機能を備えています。
-
-**オンラインデモ：[Cube 3D Text](https://3dtext.easecation.net/)**
 
 ![Cube 3D Text](../preview.png)
 

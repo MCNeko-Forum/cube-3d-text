@@ -2,12 +2,12 @@
 
 [English](../README.md) | [简体中文](README_ZH_HANS.md) | [梗体中文](README_ZH_MEME.md) | [繁體中文](README_ZH_HANT.md) | [粵語](README_YUE.md) | [日本語](README_JA.md) | [한국어](README_KO.md) | [Русский](README_RU.md) | **Bahasa Indonesia** | [Deutsch](README_DE.md)
 
+**Demo online**: <https://www.mcneko.com/tools/3dtext/>
+
 [Cara berkontribusi tekstur?](../CONTRIBUTING.md)
 
 Ini adalah alat online untuk membuat teks 3D bergaya **Minecraft**, dibangun dengan **React** + **Three.js**.
 Alat ini menyediakan berbagai fitur untuk membantu membuat berbagai efek teks 3D dengan cepat.
-
-**Demo online: [Cube 3D Text](https://3dtext.easecation.net/)**
 
 ![Cube 3D Text](../preview.png)
 

@@ -2,12 +2,12 @@
 
 [English](../README.md) | [简体中文](README_ZH_HANS.md) | [梗体中文](README_ZH_MEME.md) | [繁體中文](README_ZH_HANT.md) | **粵語** | [日本語](README_JA.md) | [한국어](README_KO.md) | [Русский](README_RU.md) | [Bahasa Indonesia](README_ID.md) | [Deutsch](README_DE.md)
 
+**線上使用**：<https://www.mcneko.com/tools/3dtext/>
+
 [點樣貢獻貼圖？](../CONTRIBUTING.md)
 
 呢個係一個線上整 **Minecraft** 風格立體文字嘅工具，用 **React** + **Three.js** 寫。
 佢支援多種功能同特性，幫你快速整出各種 3D 文字效果。
-
-**線上試玩：[Cube 3D Text](https://3dtext.easecation.net/)**
 
 ![Cube 3D Text](../preview.png)
 

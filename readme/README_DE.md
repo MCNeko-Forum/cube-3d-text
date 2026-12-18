@@ -2,12 +2,12 @@
 
 [English](../README.md) | [简体中文](README_ZH_HANS.md) | [梗体中文](README_ZH_MEME.md) | [繁體中文](README_ZH_HANT.md) | [粵語](README_YUE.md) | [日本語](README_JA.md) | [한국어](README_KO.md) | [Русский](README_RU.md) | [Bahasa Indonesia](README_ID.md) | **Deutsch**
 
+**Online-Demo**: <https://www.mcneko.com/tools/3dtext/>
+
 [Wie kannst du Texturen beisteuern?](../CONTRIBUTING.md)
 
 Dies ist ein Online-Tool zum Erstellen von 3D-Text im **Minecraft**-Stil, geschrieben mit **React** + **Three.js**.
 Es bietet verschiedene Funktionen, mit denen du schnell vielfältige 3D-Texteffekte erzeugen kannst.
-
-**Live-Demo: [Cube 3D Text](https://3dtext.easecation.net/)**
 
 ![Cube 3D Text](../preview.png)
 
