@@ -33,3 +33,25 @@ dist-ssr
 .trae/
 .trae-html-share-packages/
 .screenshots/
+/temp-font.woff2
+/-w
+
+# 测试相关文件（禁止提交）
+/tests/
+/test/
+/__tests__/
+*.test.*
+*.spec.*
+playwright.config.*
+cypress.config.*
+test-results/
+playwright-report/
+coverage/
+
+# 开发专用脚本、方案文档与 CI 配置（线上用不到）
+/scripts/
+/migrations/
+/BLOCK-TEXTURE-TAB-PLAN.md
+/LAYOUT-HYBRID-PLAN.md
+/MDUI-MIGRATION-INVESTIGATION.md
+/.github/
