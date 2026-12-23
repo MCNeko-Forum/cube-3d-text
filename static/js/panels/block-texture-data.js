@@ -1,8 +1,8 @@
 // 原版方块纹理数据层：本地方块清单、语言文件、贴图候选规则与缓存。
-// 贴图与语言文件均来自 minecraft-assets@1.21.11，CDN 已确认允许跨域读取。
+// 贴图与语言文件均来自 minecraft-assets@26.4.1，CDN 已确认允许跨域读取。
 import { staticUrl } from '../core/static-url.js';
 
-const MC_VERSION = '1.21.11';
+const MC_VERSION = '26.4.1';
 const MC_ASSETS_BASE =
   `https://cdn.jsdmirror.com/gh/InventivetalentDev/minecraft-assets@${MC_VERSION}/assets/minecraft`;
 const LANG_BASE = `${MC_ASSETS_BASE}/lang/`;
@@ -15,7 +15,7 @@ export const BLOCK_TEXTURE_BASE = `${MC_ASSETS_BASE}/textures/block/`;
 export const BLOCK_FACES = ['front', 'back', 'up', 'down', 'left', 'right'];
 
 // 与参考项目 mc-achievement-generator 的 MC_LANGUAGES 完全一致：
-// 梗体复用 zh_cn，粤语复用 zh_tw，简体文言由 lzh 逐字转换。
+// 梗体对接 Teahouse-Studios/mcwzh-meme-resourcepack，粤语复用 zh_tw，简体文言由 lzh 逐字转换。
 const MC_LANG_FILES = {
   zh_hans: 'zh_cn',
   zh_meme: 'zh_cn',
@@ -30,6 +30,12 @@ const MC_LANG_FILES = {
   id: 'id_id',
   de: 'de_de',
 };
+// 梗体中文方块名对接 Teahouse-Studios/mcwzh-meme-resourcepack（CC BY-SA 4.0），
+// 按 commit 固定版本；叠加 lang_sfw 模块（适合公开场合的替换），加载失败时回退原版 zh_cn
+const MC_MEME_LANGUAGE_URL =
+  'https://cdn.jsdmirror.com/gh/Teahouse-Studios/mcwzh-meme-resourcepack@5364f1ed1cf4c8c584862fa8a9641f1000463867/modules/meme_resourcepack/assets/minecraft/lang/zh_meme.json';
+const MC_MEME_SFW_URL =
+  'https://cdn.jsdmirror.com/gh/Teahouse-Studios/mcwzh-meme-resourcepack@5364f1ed1cf4c8c584862fa8a9641f1000463867/modules/lang_sfw/add.json';
 
 const DERIVED_LANGUAGES = { lzh_hans: 'lzh' };
 
@@ -88,6 +94,8 @@ const BLOCK_FACE_EXCEPTIONS = {
   dispenser: { up: 'dispenser_top', down: 'dispenser_top', side: 'dispenser_side', front: 'dispenser_front' },
   dropper: { up: 'dropper_top', down: 'dropper_top', side: 'dropper_side', front: 'dropper_front' },
   bamboo_block: { up: 'bamboo_block_top', down: 'bamboo_block_top', side: 'bamboo_block' },
+  dried_kelp_block: { up: 'dried_kelp_top', down: 'dried_kelp_bottom', side: 'dried_kelp_side' },
+  infested_deepslate: { up: 'deepslate_top', down: 'deepslate_top', side: 'deepslate' },
 };
 
 // 台阶、楼梯、墙、栅栏等共用基础方块贴图。
@@ -96,7 +104,7 @@ const VARIANT_PATTERN =
 
 const WOOD_TYPES = new Set([
   'oak', 'spruce', 'birch', 'jungle', 'acacia', 'dark_oak',
-  'mangrove', 'cherry', 'bamboo', 'crimson', 'warped', 'pale_oak',
+  'mangrove', 'cherry', 'bamboo', 'crimson', 'warped', 'pale_oak', 'poplar',
 ]);
 
 const BASE_TEXTURE_ALIASES = {
@@ -107,6 +115,10 @@ const BASE_TEXTURE_ALIASES = {
 // 这些方块没有与 ID 同名的贴图，需要显式指定一个代表贴图。
 const PRIMARY_TEXTURE_ALIASES = {
   sticky_piston: ['piston_top_sticky', 'piston_side', 'piston_bottom'],
+  // 26.4 起柱子类贴图拆成了 _top / _side，用侧面当代表贴图。
+  calcite_pillar: ['calcite_pillar_side', 'calcite_pillar_top'],
+  purpur_pillar: ['purpur_pillar_side', 'purpur_pillar_top'],
+  quartz_pillar: ['quartz_pillar_side', 'quartz_pillar_top'],
   grindstone: ['grindstone_side', 'grindstone_round', 'grindstone_pivot'],
   bamboo: ['bamboo_stalk', 'bamboo_small_leaves', 'bamboo_singleleaf'],
   campfire: ['campfire_log', 'campfire_fire'],
@@ -125,6 +137,45 @@ const PRIMARY_TEXTURE_ALIASES = {
   pitcher_crop: ['pitcher_crop_top', 'pitcher_crop_bottom'],
   torchflower_crop: ['torchflower_crop_stage1'],
   bamboo_sapling: ['bamboo_stage0'],
+  // 涂蜡铜系列沿用未涂蜡的铜贴图。
+  waxed_copper_block: ['copper_block'],
+  waxed_cut_copper: ['cut_copper'],
+  waxed_chiseled_copper: ['chiseled_copper'],
+  waxed_copper_bulb: ['copper_bulb'],
+  waxed_copper_grate: ['copper_grate'],
+  waxed_exposed_copper: ['exposed_copper'],
+  waxed_exposed_cut_copper: ['exposed_cut_copper'],
+  waxed_exposed_chiseled_copper: ['exposed_chiseled_copper'],
+  waxed_exposed_copper_bulb: ['exposed_copper_bulb'],
+  waxed_exposed_copper_grate: ['exposed_copper_grate'],
+  waxed_oxidized_copper: ['oxidized_copper'],
+  waxed_oxidized_cut_copper: ['oxidized_cut_copper'],
+  waxed_oxidized_chiseled_copper: ['oxidized_chiseled_copper'],
+  waxed_oxidized_copper_bulb: ['oxidized_copper_bulb'],
+  waxed_oxidized_copper_grate: ['oxidized_copper_grate'],
+  waxed_weathered_copper: ['weathered_copper'],
+  waxed_weathered_cut_copper: ['weathered_cut_copper'],
+  waxed_weathered_chiseled_copper: ['weathered_chiseled_copper'],
+  waxed_weathered_copper_bulb: ['weathered_copper_bulb'],
+  waxed_weathered_copper_grate: ['weathered_copper_grate'],
+  // 贴图名与方块 ID 不一致的完整方块。
+  snow_block: ['snow'],
+  magma_block: ['magma'],
+  smooth_quartz: ['quartz_block_bottom'],
+  smooth_sandstone: ['sandstone_top'],
+  smooth_red_sandstone: ['red_sandstone_top'],
+  dried_kelp_block: ['dried_kelp_side', 'dried_kelp_top', 'dried_kelp_bottom'],
+  frosted_ice: ['frosted_ice_0'],
+  brittle_ice: ['brittle_ice_0'],
+  suspicious_sand: ['suspicious_sand_0'],
+  suspicious_gravel: ['suspicious_gravel_0'],
+  infested_cobblestone: ['cobblestone'],
+  infested_stone: ['stone'],
+  infested_stone_bricks: ['stone_bricks'],
+  infested_mossy_stone_bricks: ['mossy_stone_bricks'],
+  infested_cracked_stone_bricks: ['cracked_stone_bricks'],
+  infested_chiseled_stone_bricks: ['chiseled_stone_bricks'],
+  infested_deepslate: ['deepslate'],
 };
 
 // 这些方块在资源包里没有独立方块贴图（横幅、床、头颅等使用实体贴图），
@@ -139,7 +190,48 @@ function shouldSkipBlock(id) {
   if (id.startsWith('banner.')) return true;
   if (SKIP_PREFIXES.some(prefix => id.startsWith(prefix))) return true;
   if (SKIP_SUFFIXES.some(suffix => id.endsWith(suffix))) return true;
+  if (isIncompleteBlock(id)) return true;
   return false;
+}
+
+// 不完整方块（非完整方块）只占整格的一部分：台阶、楼梯、墙、栅栏、门、告示牌、
+// 蜡烛、植物等。它们贴到完整正方体上不是缺一块就是重复基础方块的贴图，直接剔除。
+const INCOMPLETE_SUFFIXES = [
+  '_slab', '_stairs', '_wall', '_fence', '_fence_gate', '_pressure_plate', '_button',
+  '_door', '_trapdoor', '_sign', '_pane', '_carpet', '_sapling', '_torch',
+  '_candle', '_shelf', '_bars', '_chain', '_rod', '_plant', '_vines', '_coral',
+  '_fan', '_bud', '_cluster', '_tulip', '_bush', '_grass', '_rail', '_crop',
+  '_dripleaf', '_eyeblossom', '_fungus', '_mushroom', '_egg', '_anvil', '_bluet',
+  '_orchid', '_litter', '_valley', '_pad', '_propagule', '_sprouts', '_wart',
+  '_daisy', '_petals', '_shrub', '_clump', '_vein', '_pickle', '_campfire',
+  '_fire', '_blossom', '_hook', '_rose', '_moss', '_crystal', '_fern',
+  '_stand', '_frame', '_pot', '_portal', '_wire', '_shrieker', '_cane',
+  '_dandelion', '_azalea', '_flower',
+];
+
+// 后缀规则覆盖不到的不完整方块：单独的植物、容器、红石元件等。
+// 注意 crimson_stem / warped_stem 等是完整方块，所以茎类只在这里单独列出植物部分。
+const INCOMPLETE_IDS = new Set([
+  'allium', 'anvil', 'azalea', 'bamboo', 'beetroots', 'bell', 'bush', 'cake',
+  'calibrated_sculk_sensor', 'campfire', 'candle', 'carrots', 'cauldron', 'cobweb',
+  'cocoa', 'comparator', 'composter', 'conduit', 'cornflower', 'dandelion',
+  'daylight_detector', 'dirt_path', 'dried_ghast', 'enchanting_table', 'farmland',
+  'fern', 'fire', 'frogspawn', 'glow_lichen', 'grindstone', 'heavy_core', 'hopper',
+  'icicle', 'kelp', 'ladder', 'lantern', 'lava', 'lectern', 'lever', 'lilac',
+  'peony', 'poppy', 'potatoes', 'rail', 'repeater', 'scaffolding', 'sculk_sensor',
+  'seagrass', 'snow', 'stonecutter', 'sunflower', 'tall_seagrass', 'torch',
+  'torchflower', 'tripwire', 'vine', 'water', 'wheat', 'wildflowers',
+  'attached_melon_stem', 'attached_pumpkin_stem', 'big_dripleaf_stem', 'melon_stem',
+  'mushroom_stem', 'pumpkin_stem',
+  'crimson_roots', 'hanging_roots', 'mangrove_roots', 'warped_roots',
+  'copper_lantern', 'exposed_copper_lantern', 'oxidized_copper_lantern',
+  'soul_lantern', 'weathered_copper_lantern',
+]);
+
+export function isIncompleteBlock(id) {
+  if (!id) return true;
+  if (INCOMPLETE_IDS.has(id)) return true;
+  return INCOMPLETE_SUFFIXES.some(suffix => id.endsWith(suffix));
 }
 
 // 台阶/楼梯/墙等变体没有独立贴图时，把基础方块的六面映射借过来。
@@ -212,10 +304,20 @@ async function fetchJson(url) {
 // 与参考项目同名同行为：按工具语言映射到 Minecraft 语言文件，并按文件缓存。
 function loadMinecraftLanguage(language) {
   const code = MC_LANG_FILES[language] || 'en_us';
-  if (!minecraftLanguages.has(code)) {
-    minecraftLanguages.set(code, fetchJson(`${LANG_BASE}${code}.json`).catch(() => ({})));
+  // 梗体中文与简体中文共用 zh_cn 作为回退，但缓存键要独立，避免互相覆盖
+  const cacheKey = language === 'zh_meme' ? 'zh_meme' : code;
+  if (!minecraftLanguages.has(cacheKey)) {
+    const request =
+      language === 'zh_meme'
+        ? Promise.all([
+            fetchJson(MC_MEME_LANGUAGE_URL),
+            fetchJson(MC_MEME_SFW_URL).catch(() => ({})),
+          ]).then(([meme, sfw]) => ({ ...meme, ...sfw }))
+            .catch(() => fetchJson(`${LANG_BASE}zh_cn.json`).catch(() => ({})))
+        : fetchJson(`${LANG_BASE}${code}.json`).catch(() => ({}));
+    minecraftLanguages.set(cacheKey, request);
   }
-  const data = minecraftLanguages.get(code);
+  const data = minecraftLanguages.get(cacheKey);
   if (!DERIVED_LANGUAGES[language]) return data;
   if (!derivedMinecraftLanguages.has(language)) {
     derivedMinecraftLanguages.set(
