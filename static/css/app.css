@@ -312,6 +312,8 @@ a { color: rgb(var(--mdui-color-primary)); }
 .font-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .font-option-main { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .font-global-label { opacity: .7; }
+/* 下拉里选“自定义外链字体”后出现的地址输入框 */
+.font-link-field { margin-top: 8px; }
 /* 下拉外部的许可徽标 / 删除按钮 */
 .font-selector-meta { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
 
@@ -494,28 +496,46 @@ a { color: rgb(var(--mdui-color-primary)); }
 }
 .workspace-preset-meta mdui-circular-progress { width: 18px; height: 18px; }
 .overlay-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+/* 外层 mdui-button 只负责点击/波纹/焦点，视觉盒子只保留里面一层 .overlay-option */
 .overlay-grid > mdui-button {
   height: auto;
   min-height: 0;
   padding: 0;
+  border: 0;
+  border-radius: var(--mdui-shape-corner-small, 8px);
+  background: transparent;
+  color: inherit;
 }
+.overlay-grid > mdui-button::part(button) { padding: 0; }
+.overlay-grid > mdui-button::part(label) { padding: 0; width: 100%; }
 .overlay-option {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 84px;
   padding: 10px 8px;
   border: 1px solid rgb(var(--mdui-color-outline-variant));
   border-radius: var(--mdui-shape-corner-small, 8px);
   background: rgb(var(--mdui-color-surface-container-low));
   cursor: pointer;
 }
+.overlay-option-text { min-height: 84px; }
+.overlay-grid > mdui-button[variant="filled"] .overlay-option {
+  border-color: rgb(var(--mdui-color-primary));
+  background: rgb(var(--mdui-color-primary));
+}
 .overlay-option-label {
   font-size: 12px;
   line-height: 1.3;
   text-align: center;
   color: rgb(var(--mdui-color-on-surface-variant));
+}
+.overlay-grid > mdui-button[variant="filled"] .overlay-option-label {
+  color: rgb(var(--mdui-color-on-primary));
 }
 .position-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .axis-input { flex: 1 1 80px; min-width: 0; }
@@ -1071,3 +1091,13 @@ mdui-button:not(:defined) {
 /* 纹理密度：仅在材质含方块贴图时出现，紧跟描边大小 */
 .block-density-row[hidden] { display: none; }
 .block-density-row .numeric-label { flex: 0 0 84px; min-width: 84px; }
+
+/* MDUI tooltip 默认只按 placement 定位，可能超出视口；限制尺寸并允许长文本换行 */
+mdui-tooltip::part(popup) {
+  max-width: min(20rem, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}

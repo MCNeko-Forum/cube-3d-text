@@ -12,6 +12,9 @@ const BLOCK_KEY_PREFIX = 'block.minecraft.';
 
 export const BLOCK_TEXTURE_BASE = `${MC_ASSETS_BASE}/textures/block/`;
 
+// 在线方块清单地址：脚本渲染 API 的 getCapabilities().blockCatalog.url 也指向这里。
+export const BLOCK_CATALOG_URL = LOCAL_BLOCKS_URL;
+
 export const BLOCK_FACES = ['front', 'back', 'up', 'down', 'left', 'right'];
 
 // 与参考项目 mc-achievement-generator 的 MC_LANGUAGES 完全一致：
@@ -250,6 +253,7 @@ const normalizedTextures = new Map();
 const primaryPromises = new Map();
 const facePromises = new Map();
 let localCatalogPromise = null;
+let localCatalogMeta = { version: '', count: 0 };
 let textureInfo = { names: new Set(), animated: new Set() };
 
 function prettify(id) {
@@ -369,6 +373,10 @@ export function loadLocalCatalog() {
       })
       .then(data => {
         const blocks = Array.isArray(data?.blocks) ? data.blocks : [];
+        localCatalogMeta = {
+          version: typeof data?.version === 'string' ? data.version : '',
+          count: blocks.length,
+        };
         textureInfo = {
           names: new Set(Array.isArray(data?.textures) ? data.textures : []),
           animated: new Set(Array.isArray(data?.animatedTextures) ? data.animatedTextures : []),
@@ -381,6 +389,16 @@ export function loadLocalCatalog() {
       });
   }
   return localCatalogPromise;
+}
+
+// 在线清单的元信息：脚本渲染 API 用它告诉调用方去哪里读取方块列表。
+export function getBlockCatalogMeta() {
+  return {
+    version: localCatalogMeta.version,
+    count: localCatalogMeta.count,
+    url: LOCAL_BLOCKS_URL,
+    textureBaseUrl: BLOCK_TEXTURE_BASE,
+  };
 }
 
 // 与参考项目一致：每次语言切换都加载对应 Minecraft 语言文件；失败时返回空对象。

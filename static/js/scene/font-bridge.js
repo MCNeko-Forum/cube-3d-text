@@ -2240,9 +2240,7 @@ var builtinFontsMap = {
   "\u9510\u5B57\u592A\u7A7A\u5386\u9669\u50CF\u7D20\u7B80": fontUrl("/font/REEJI-TaikoMagicGB-Flash_Regular.json"),
   "Minecraft Ten": fontUrl("/font/Minecraft_Ten_Regular.json"),
   "Fusion Pixel 8px": fontUrl("/font/Fusion_Pixel_8px_Proportional_zh_hans_Regular.json"),
-  "Fusion Pixel 10px": fontUrl("/font/Fusion_Pixel_10px_Proportional_zh_hans_Regular.json"),
-  "\u5F97\u610F\u9ED1": fontUrl("/font/Smiley_Sans_Oblique_Regular.json"),
-  "Unifont ASCII": fontUrl("/font/Unifont_ASCII_Regular.json")
+  "Fusion Pixel 10px": fontUrl("/font/Fusion_Pixel_10px_Proportional_zh_hans_Regular.json")
 };
 var builtinFontsTextureYOffset = {
   "\u6C49\u4EEA\u529B\u91CF\u9ED1(\u7B80)": 0,
@@ -2253,9 +2251,11 @@ var builtinFontsTextureYOffset = {
 
 // src/utils/remoteFonts.ts
 var FONT_WORKER_URL = new URL("static/assets/font-worker.js", document.baseURI).href;
-var isCssFontUrl = (url) => url.includes("result.css") || url.includes("css2?family=");
-var fontJsonCache = /* @__PURE__ */ new Map();
-var worker = null;
+var isCssFontUrl = (url) => {
+  const urls = Array.isArray(url) ? url : [url];
+  return urls.some((u) => u.includes("result.css") || u.includes("css2?family=") || u.includes(".css"));
+};
+var fontJsonCache = /* @__PURE__ */ new Map();var worker = null;
 var requestId = 0;
 var pending = /* @__PURE__ */ new Map();
 var failAll = (error) => {
@@ -2279,22 +2279,30 @@ var getWorker = () => {
   });
   return worker;
 };
-var requestFontJson = (fontUrl2, chars) => new Promise((resolve, reject) => {
+var requestFontJson = (fontUrl2, chars, weight) => new Promise((resolve, reject) => {
   const id = ++requestId;
   pending.set(id, { resolve, reject });
-  getWorker().postMessage({ id, fontUrl: fontUrl2, chars });
+  getWorker().postMessage({ id, fontUrl: fontUrl2, chars, weight });
 });
-var loadRemoteFontJson = async (fontUrl2, neededChars) => {
+var loadRemoteFontJson = async (fontUrl2, neededChars, weight) => {
   const chars = [...neededChars].sort();
-  const cacheKey = isCssFontUrl(fontUrl2) ? fontUrl2 + "#" + chars.join("") : fontUrl2;
+  const urlKey = Array.isArray(fontUrl2) ? fontUrl2.join("|") : fontUrl2;
+  const weightKey = weight != null ? "#w" + weight : "";
+  const cacheKey = isCssFontUrl(fontUrl2) ? urlKey + weightKey + "#" + chars.join("") : urlKey + weightKey;
   let promise = fontJsonCache.get(cacheKey);
   if (!promise) {
-    promise = requestFontJson(fontUrl2, chars);
+    promise = requestFontJson(fontUrl2, chars, weight);
     fontJsonCache.set(cacheKey, promise);
     promise.catch(() => fontJsonCache.delete(cacheKey));
   }
-  return promise;
+  const json = await promise;
+  // 可变轴信息缓存（worker 在 json 顶层附 fontAxes）；null 表示不可变字体。
+  try {
+    cachedAxesCache.set(urlKey, JSON.parse(json).fontAxes || null);
+  } catch { /* malformed json: axes unknown */ }
+  return json;
 };
+var cachedAxesCache = /* @__PURE__ */ new Map();
 
 // src/native/fontBridge.ts
 var cachedFonts = {};
@@ -2318,7 +2326,8 @@ function getBuiltinFontsTextureYOffset() {
   return builtinFontsTextureYOffset;
 }
 function isCssFontUrl2(url) {
-  return url.includes("result.css") || url.includes("css2?family=");
+  const urls = Array.isArray(url) ? url : [url];
+  return urls.some((u) => u.includes("result.css") || u.includes("css2?family=") || u.includes(".css"));
 }
 async function loadCustomFont(fontUrl2, loader) {
   const fontData = await customFontsStore.getItem(fontUrl2.replace("custom:", ""));
@@ -2351,6 +2360,10 @@ var liteFontUrls = {
 };
 var fullFonts = {};
 var fullFontLoading = {};
+// 字体缺字时的回退字体：主字体缺的字符用回退字体渲染
+var fontFallbacks = {
+  "Minecraft（原版字体）": "Unifont ASCII"
+};
 async function loadFullFont(fontId, url, loader, onFontFull) {
   try {
     const json = await fetchFontJsonText(url);
@@ -2368,23 +2381,45 @@ async function loadFonts(options) {
   const fontsMap = getFontsMap();
   const loader = new FontLoader();
   const result = {};
-  await Promise.all(options.fontIds.map(async (fontId) => {
-    var _a;
+  // 每个字体的可变轴信息（fvar），供滑块判断是否支持字重调节。
+  const axesByFont = {};
+  // 主字体+回退字体的 (fontId, weight) 组合；weight 为 null 表示字体默认轮廓。
+  const jobs = [];
+  const requestedIds = [...options.fontIds];
+  // 需要回退字体的主字体：把回退字体也加入加载列表
+  const fallbackIds = [...new Set(requestedIds.flatMap((fontId) => {
+    const fb = fontFallbacks[fontId];
+    return fb && fontsMap[fb] && !requestedIds.includes(fb) ? [fb] : [];
+  }))];
+  const weightsByFont = options.weightsByFont || {};
+  for (const fontId of [...requestedIds, ...fallbackIds]) {
     const fontUrl2 = fontsMap[fontId];
-    if (!fontUrl2) return;
+    if (!fontUrl2) continue;
+    // 远程可变字体才支持字重；内置 JSON 字体恒为默认轮廓（weight: null）。
+    const isRemote = Array.isArray(fontUrl2) ? true : fontUrl2.startsWith("http") && !fontUrl2.endsWith(".json");
+    const weights = isRemote ? [...new Set((weightsByFont[fontId] || []).map(w => Number(w)).filter(w => Number.isFinite(w) && w > 0))] : [];
+    jobs.push({ fontId, fontUrl2, weight: null });
+    for (const w of weights) jobs.push({ fontId, fontUrl2, weight: w });
+  }
+  await Promise.all(jobs.map(async ({ fontId, fontUrl2, weight }) => {
+    var _a;
     try {
       const onProgress = options.onProgress;
-      const key = `loadingFont-${fontId}`;
+      const weightKey = weight != null ? "#" + weight : "";
+      const key = `loadingFont-${fontId}${weightKey}`;
       let font = null;
       let isLite = false;
       const hasNewChars = options.neededChars.size > 0;
-      const cacheKey = isCssFontUrl2(fontUrl2) ? fontUrl2 + "#" + [...options.neededChars].sort().join("") : fontUrl2;
+      const isSingleString = typeof fontUrl2 === "string";
+      const urlKey = isSingleString ? fontUrl2 : fontUrl2.join("|");
+      const weightCacheKey = weight != null ? "#w" + weight : "";
+      const cacheKey = isCssFontUrl2(fontUrl2) ? urlKey + weightCacheKey + "#" + [...options.neededChars].sort().join("") : urlKey + weightCacheKey;
       if (cachedFonts[cacheKey] && (!isCssFontUrl2(fontUrl2) || !hasNewChars)) {
         font = cachedFonts[cacheKey];
-      } else if (fontUrl2.startsWith("custom:")) {
+      } else if (isSingleString && fontUrl2.startsWith("custom:")) {
         onProgress == null ? void 0 : onProgress("font loading", "loading", key);
         font = await loadCustomFont(fontUrl2, loader);
-      } else if (options.lite !== false && liteFontUrls[fontId] && !fullFonts[fontId]) {
+      } else if (weight == null && isSingleString && options.lite !== false && liteFontUrls[fontId] && !fullFonts[fontId]) {
         onProgress == null ? void 0 : onProgress("font loading", "loading", key);
         const liteJson = await fetchFontJsonText(liteFontUrls[fontId]);
         font = loader.parse(JSON.parse(liteJson));
@@ -2394,14 +2429,15 @@ async function loadFonts(options) {
           fullFontLoading[fontId] = true;
           void loadFullFont(fontId, fontUrl2, loader, options.onFontFull);
         }
-      } else if (fontUrl2.startsWith("http") && fontUrl2.endsWith(".json")) {
+      } else if (isSingleString && weight == null && fontUrl2.startsWith("http") && fontUrl2.endsWith(".json")) {
         onProgress == null ? void 0 : onProgress("font loading", "loading", key);
         const json = await fetchFontJsonText(fontUrl2);
         font = loader.parse(JSON.parse(json));
-      } else if (fontUrl2.startsWith("http")) {
+      } else if (!isSingleString || fontUrl2.startsWith("http")) {
         onProgress == null ? void 0 : onProgress("font loading", "loading", key);
-        const json = await loadRemoteFontJson(fontUrl2, options.neededChars);
+        const json = await loadRemoteFontJson(fontUrl2, options.neededChars, weight);
         font = loader.parse(JSON.parse(json));
+        if (weight != null && !isLite) cachedFonts[cacheKey] = font;
       } else {
         onProgress == null ? void 0 : onProgress("font loading", "loading", key);
         font = await new Promise((resolve, reject) => {
@@ -2411,21 +2447,47 @@ async function loadFonts(options) {
         });
       }
       if (font) {
-        result[fontId] = font;
+        // 结果键：默认轮廓 fontId，指定字重 fontId#weight。
+        const resultKey = weight != null ? `${fontId}#${weight}` : fontId;
+        result[resultKey] = font;
         if (!isLite) cachedFonts[cacheKey] = font;
         onProgress == null ? void 0 : onProgress("font success", "success", key);
       }
     } catch (error) {
-      console.error(`[nativeFonts] load failed (${fontId}):`, error);
-      (_a = options.onProgress) == null ? void 0 : _a.call(options, "font failed", "error", `loadingFont-${fontId}`);
+      console.error(`[nativeFonts] load failed (${fontId}${weight != null ? "@" + weight : ""}):`, error);
+      (_a = options.onProgress) == null ? void 0 : _a.call(options, "font failed", "error", `loadingFont-${fontId}${weight != null ? "#" + weight : ""}`);
     }
   }));
-  return result;
+  // 可变轴信息：取缓存里的远程 JSON fontAxes（null 表示不可变字体）。
+  for (const fontId of requestedIds) {
+    const fontUrl2 = fontsMap[fontId];
+    const isRemote = Array.isArray(fontUrl2) ? true : typeof fontUrl2 === "string" && fontUrl2.startsWith("http") && !fontUrl2.endsWith(".json");
+    if (isRemote) axesByFont[fontId] = cachedAxesCache.get(urlKeyOf(fontUrl2)) || null;
+  }
+  return { fonts: result, axes: axesByFont };
 }
+var urlKeyOf = (fontUrl2) => Array.isArray(fontUrl2) ? fontUrl2.join("|") : fontUrl2;
+// 设备上的字体文件：交给同一个 worker 转成 typeface JSON（与远程外链字体共用解析/解压实现）。
+var convertFontFileToJson = async (file) => {
+  const url = URL.createObjectURL(file);
+  try {
+    const json = await requestFontJson(url, [], null);
+    if (typeof json !== "string" || !json) throw new Error("Font worker returned empty result");
+    return json;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+};
+var storeCustomFontData = (key, json) => customFontsStore.setItem(key, json);
+var removeCustomFontData = (key) => customFontsStore.removeItem(key);
 export {
+  convertFontFileToJson,
+  fontFallbacks,
   getBuiltinFontsTextureYOffset,
   getFontsMap,
-  loadFonts
+  loadFonts,
+  removeCustomFontData,
+  storeCustomFontData
 };
 /*! Bundled license information:
 

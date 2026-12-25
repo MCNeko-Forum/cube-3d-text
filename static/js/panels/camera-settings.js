@@ -8,6 +8,8 @@ export function mountCameraSettingsPanel(element, options = {}) {
   const container = typeof element === 'string' ? document.querySelector(element) : element;
   if (!container) return null;
   let cameraOptions = options.cameraOptions || { fov: 75, cameraType: 'perspective', zoom: 1 };
+  let fontsMap = options.fontsMap;
+  let selectedFont = options.selectedFont;
   const setCameraOptions = options.setCameraOptions || (() => {});
   let disposed = false;
   let fontHandle = null;
@@ -55,11 +57,14 @@ export function mountCameraSettingsPanel(element, options = {}) {
     fontCard.append(fontHost);
     const fileInput = document.createElement('input');
     fileInput.type = 'file';
-    fileInput.accept = '.ttf';
+    fileInput.accept = '.ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2';
     fileInput.hidden = true;
     fileInput.addEventListener('change', async () => {
       const file = fileInput.files?.[0];
-      if (!file || !file.name.toLowerCase().endsWith('.ttf')) return;
+      if (!file || !/\.(ttf|otf|woff2?)$/i.test(file.name)) {
+        fileInput.value = '';
+        return;
+      }
       try {
         const name = await options.uploadFont?.(file);
         if (name) options.setSelectedFont?.(name);
@@ -71,11 +76,14 @@ export function mountCameraSettingsPanel(element, options = {}) {
 
     fontHandle?.dispose?.();
     fontHandle = mountFontSelector(fontHost, {
-      value: options.selectedFont,
-      fontsMap: options.fontsMap,
+      value: selectedFont,
+      fontsMap,
       onChange: options.setSelectedFont,
       onUploadClick: () => fileInput.click(),
       onDeleteFont: options.deleteFont,
+      onAddLinkFont: options.onAddLinkFont,
+      onAddLocalFont: options.uploadFont,
+      isCustomFont: options.isCustomFont,
       showUploadButton: true,
     });
     fontCard.append(fontHost);
@@ -124,6 +132,16 @@ export function mountCameraSettingsPanel(element, options = {}) {
   return {
     render,
     setCameraOptions(next) { cameraOptions = { ...cameraOptions, ...next }; render(); },
+    setState(next = {}) {
+      if (next.fontsMap) {
+        fontsMap = next.fontsMap;
+        fontHandle?.setOptions?.({ fontsMap });
+      }
+      if (next.selectedFont !== undefined) {
+        selectedFont = next.selectedFont;
+        fontHandle?.setValue?.(selectedFont);
+      }
+    },
     dispose() { disposed = true; languageOff?.(); fontHandle?.dispose?.(); container.replaceChildren(); },
   };
 }

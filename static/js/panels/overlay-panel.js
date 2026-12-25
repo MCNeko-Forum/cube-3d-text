@@ -28,25 +28,23 @@ export function mountOverlayPanel(element, options = {}) {
       const btn = document.createElement('mdui-button');
       btn.setAttribute('full-width', '');
       btn.setAttribute('variant', value === currentName() ? 'filled' : 'outlined');
+      const span = document.createElement('span');
+      span.className = preview ? 'overlay-option' : 'overlay-option overlay-option-text';
       if (preview) {
-        const span = document.createElement('span');
-        span.className = 'overlay-option';
         const img = document.createElement('img');
         img.src = preview;
         img.alt = label;
         img.style.height = '40px';
         img.style.width = 'auto';
         img.style.objectFit = 'contain';
-        const text = document.createElement('span');
-        text.className = 'overlay-option-label';
-        text.setAttribute('data-i18n', label);
-        text.textContent = gLang(label);
-        span.append(img, text);
-        btn.append(span);
-      } else {
-        btn.setAttribute('data-i18n', label);
-        btn.textContent = gLang(label);
+        span.append(img);
       }
+      const text = document.createElement('span');
+      text.className = 'overlay-option-label';
+      text.setAttribute('data-i18n', label);
+      text.textContent = gLang(label);
+      span.append(text);
+      btn.append(span);
       btn.addEventListener('click', () => onChange(value ? findOverlayByName(value) : undefined));
       grid.append(btn);
     };

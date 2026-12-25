@@ -2,7 +2,7 @@ import * as THREE from '../vendor/three/three.module.js';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
 import { createSpacedTextGeometry, createSpacedTextGeometryOutline, createTextShapes2D } from './text-geometry.js';
 import { createCubeMaterial, createMeshBasicMaterialFromOption } from './text-material.js';
-import { loadFonts } from './font-bridge.js';
+import { loadFonts, fontFallbacks } from './font-bridge.js';
 import { renderTitlePng } from './render-title-png.js';
 import { gLang } from '../i18n/index.js';
 
@@ -310,6 +310,14 @@ export class CubeScene {
 
     const neededChars = new Set(texts.flatMap(t => [...(t.content || '')]).filter(ch => !/\s/.test(ch)));
     const fontIds = [...new Set(texts.map(t => t.fontId || globalFontId).filter(Boolean))];
+    // 各字体请求的字重集合（仅远程可变字体生效，font-bridge 内部会过滤）。
+    const weightsByFont = {};
+    for (const t of texts) {
+      const fid = t.fontId || globalFontId;
+      const w = Number(t.opts?.fontWeight);
+      if (!fid || !Number.isFinite(w) || w <= 0) continue;
+      (weightsByFont[fid] ||= []).push(w);
+    }
     // 与迁移前 ThreeScene 一致：只有"切换字体集合"才算 immediate，首次挂载不闪遮罩。
     const idKey = [...fontIds].sort().join('|');
     const fontChanged = this.prevFontIdKey !== undefined && this.prevFontIdKey !== idKey;
@@ -323,6 +331,7 @@ export class CubeScene {
     const loaded = await loadFonts({
       fontIds,
       neededChars,
+      weightsByFont,
       lite: useLite,
       onLite() { usedLite = true; },
       onProgress: options.onProgress,
@@ -333,10 +342,18 @@ export class CubeScene {
     });
     // 旧批次作废：不关闭遮罩，交给最新批次收起。
     if (token !== this.loadToken) return;
-    for (const [id, font] of Object.entries(loaded)) this.fonts.set(id, font);
+    for (const [id, font] of Object.entries(loaded.fonts)) this.fonts.set(id, font);
+    // 字体可变轴信息回调：面板据此显示/隐藏字重滑块。
+    if (loaded.axes && Object.keys(loaded.axes).length > 0) options.onAxesLoaded?.(loaded.axes);
 
     // 让"渲染中"遮罩先绘制出来，再开始阻塞主线程的几何体构建。
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    // 后台标签页 rAF 不触发，超时兜底避免永久卡在"渲染中"。
+    await new Promise(resolve => {
+      let done = false;
+      const finish = () => { if (!done) { done = true; resolve(); } };
+      requestAnimationFrame(() => requestAnimationFrame(finish));
+      setTimeout(finish, 120);
+    });
     if (token !== this.loadToken) return;
 
     if (texts.some(item => item.opts?.overlay)) {
@@ -351,12 +368,19 @@ export class CubeScene {
     for (let i = 0; i < texts.length; i++) {
       const item = texts[i];
       const fontId = item.fontId || globalFontId;
-      const font = this.fonts.get(fontId);
-      if (!font) continue;
       const opts = item.opts;
+      // 指定字重时优先取 fontId#weight 变体（远程可变字体），否则用默认轮廓。
+      const requestedWeight = Number(opts.fontWeight);
+      const weightKey = Number.isFinite(requestedWeight) && requestedWeight > 0 ? `${fontId}#${requestedWeight}` : null;
+      const font = this.fonts.get(weightKey) || this.fonts.get(fontId);
+      if (!font) continue;
+      // 主字体缺字时用配置的回退字体（如 Minecraft 原版字体 → Unifont ASCII）
+      const fallbackId = fontFallbacks[fontId];
+      const fallbackFont = fallbackId ? this.fonts.get(fallbackId) : null;
       const geometry = createSpacedTextGeometry({
         text: item.content,
         font,
+        fallbackFont,
         spacingWidth: opts.spacingWidth,
         size: opts.size,
         height: opts.depth,
@@ -385,6 +409,7 @@ export class CubeScene {
         const outlineGeom = createSpacedTextGeometryOutline({
           text: item.content,
           font,
+          fallbackFont,
           spacingWidth: opts.spacingWidth,
           size: opts.size,
           height: opts.depth,
@@ -429,7 +454,13 @@ export class CubeScene {
     }
 
     // 几何体在渲染阶段才真正绘制，等两帧再收起"渲染中"，避免闪出未完成画面。
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    // 后台标签页 rAF 不触发，超时兜底确保遮罩一定会收起。
+    await new Promise(resolve => {
+      let done = false;
+      const finish = () => { if (!done) { done = true; resolve(); } };
+      requestAnimationFrame(() => requestAnimationFrame(finish));
+      setTimeout(finish, 120);
+    });
     if (token === this.loadToken && !silent) onLoadingChange?.(false, false);
   }
 
@@ -528,9 +559,36 @@ export class CubeScene {
     return false;
   }
 
+  // 图片材质（原版方块贴图、贴图预设）由 TextureLoader 异步加载。
+  // 一次性渲染前要等它们就绪，否则会拍到还没贴上图的空面。
+  texturesReady() {
+    for (const group of this.meshes.values()) {
+      let loaded = true;
+      group.traverse(node => {
+        if (!loaded || !node.material) return;
+        for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+          if (material.map && !material.map.image) loaded = false;
+        }
+      });
+      if (!loaded) return false;
+    }
+    return true;
+  }
+
+  async waitForTextures({ timeout = 15000 } = {}) {
+    const start = Date.now();
+    while (Date.now() - start < timeout) {
+      if (this.texturesReady()) return true;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    return false;
+  }
+
   async renderPng({ revision, lineCount, width, height, padding = 0.05 } = {}) {
     const ready = await this.waitForReady({ revision, lineCount });
     if (!ready) throw new Error('Timed out waiting for the scene to be ready');
+    const textured = await this.waitForTextures();
+    if (!textured) throw new Error('Timed out waiting for the textures to load');
     const blob = await renderTitlePng(this.renderer, this.scene, this.textGroup, width, height, padding);
     return blob;
   }

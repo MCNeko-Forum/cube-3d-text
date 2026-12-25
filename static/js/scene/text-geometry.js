@@ -5666,7 +5666,8 @@ function createSpacedTextGeometry({
   curveSegments,
   bevelEnabled,
   letterSpacing = 0,
-  suppressUnsupportedWarning = false
+  suppressUnsupportedWarning = false,
+  fallbackFont = null
 }) {
   const geometries = [];
   let offsetX = 0;
@@ -5681,11 +5682,14 @@ function createSpacedTextGeometry({
     let charGeometry;
     let charWidth;
     try {
-      if (!fontHasGlyph(font, char)) {
+      const activeFont = !fontHasGlyph(font, char) && fallbackFont && fallbackFont !== font && fontHasGlyph(fallbackFont, char)
+        ? fallbackFont
+        : font;
+      if (!fontHasGlyph(activeFont, char)) {
         throw new Error(`Missing glyph: ${char}`);
       }
       const shapes = normalizeOverlappingShapes(
-        font.generateShapes(char, size),
+        activeFont.generateShapes(char, size),
         curveSegments
       );
       if (shapes.length === 0) {
@@ -5765,7 +5769,8 @@ var createSpacedTextGeometryOutline = ({
   curveSegments,
   bevelEnabled,
   letterSpacing = 0,
-  suppressUnsupportedWarning = false
+  suppressUnsupportedWarning = false,
+  fallbackFont = null
 }) => {
   const allShapes = [];
   let offsetX = 0;
@@ -5779,10 +5784,13 @@ var createSpacedTextGeometryOutline = ({
     let charShapes;
     let isPlaceholder = false;
     try {
-      if (!fontHasGlyph(font, char)) {
+      const activeFont = !fontHasGlyph(font, char) && fallbackFont && fallbackFont !== font && fontHasGlyph(fallbackFont, char)
+        ? fallbackFont
+        : font;
+      if (!fontHasGlyph(activeFont, char)) {
         throw new Error(`Missing glyph: ${char}`);
       }
-      charShapes = font.generateShapes(char, size);
+      charShapes = activeFont.generateShapes(char, size);
       if (charShapes.length === 0) {
         charShapes = createPlaceholderOutlineShape(size, outlineWidth);
         isPlaceholder = true;

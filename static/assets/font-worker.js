@@ -19430,6 +19430,112 @@
     if (!localizedName) return void 0;
     return (_a = localizedName.en) != null ? _a : Object.values(localizedName).find((value) => typeof value === "string");
   };
+  // 轮廓角色规范化：按嵌套深度把轮廓分为外框（偶数层）/ 洞（奇数层），
+  // 并统一绕向为外框逆时针（正面积）、洞顺时针（负面积）。
+  // 部分字体（尤其可变字体插值后）所有轮廓同向，three 的 ShapePath.toShapes()
+  // 会把同向嵌套轮廓当冗余 exclude 掉，导致缺笔画，这里提前修正。
+  function splitContours(commands) {
+    const contours = [];
+    let current = null;
+    for (const c of commands) {
+      const type = c.type.toLowerCase();
+      if (type === "m") {
+        current = [c];
+        contours.push(current);
+      } else if (current) {
+        current.push(c);
+      }
+    }
+    return contours.filter((contour) => contour.length >= 2);
+  }
+  function contourPolyline(contour) {
+    const pts = [];
+    for (let i = 0; i < contour.length; i++) {
+      const c = contour[i];
+      const type = c.type.toLowerCase();
+      if (type === "z") continue;
+      if (pts.length === 0) pts.push({ x: c.x, y: c.y });
+      if (type === "q") pts.push({ x: c.x1, y: c.y1 });
+      else if (type === "b") {
+        pts.push({ x: c.x1, y: c.y1 });
+        pts.push({ x: c.x2, y: c.y2 });
+      }
+      pts.push({ x: c.x, y: c.y });
+    }
+    return pts;
+  }
+  function contourSignedArea(pts) {
+    let area = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      area += a.x * b.y - b.x * a.y;
+    }
+    return area / 2;
+  }
+  function pointInPolygon(pt, pts) {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const a = pts[i];
+      const b = pts[j];
+      if (a.y > pt.y !== b.y > pt.y && pt.x < ((b.x - a.x) * (pt.y - a.y)) / (b.y - a.y) + a.x) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  }
+  function reverseContourCommands(contour) {
+    // 把单条轮廓的命令序列反转（保留曲线控制点顺序翻转）
+    const segments = [];
+    for (let i = 1; i < contour.length; i++) {
+      const c = contour[i];
+      const type = c.type.toLowerCase();
+      if (type === "z") continue;
+      if (type === "l") segments.push({ type: "l", controls: [], to: { x: c.x, y: c.y } });
+      else if (type === "q") segments.push({ type: "q", controls: [{ x: c.x1, y: c.y1 }], to: { x: c.x, y: c.y } });
+      else if (type === "b") segments.push({ type: "b", controls: [{ x: c.x1, y: c.y1 }, { x: c.x2, y: c.y2 }], to: { x: c.x, y: c.y } });
+      else segments.push({ type: "l", controls: [], to: { x: c.x, y: c.y } });
+    }
+    // 反转：新起点 = 原最后段的终点；处理段 k 时其反向终点 = 段 k 的原起点
+    // （k===0 时为 contour[0] 的 m 点，否则为 segments[k-1].to）。
+    const N = segments.length;
+    const startPointOf = (k) => (k === 0 ? contour[0] : segments[k - 1].to);
+    const out = [{ type: "m", x: segments[N - 1].to.x, y: segments[N - 1].to.y }];
+    for (let k = N - 1; k >= 0; k--) {
+      const seg = segments[k];
+      const end = startPointOf(k);
+      const controls = seg.controls.slice().reverse();
+      if (seg.type === "q") {
+        out.push({ type: "q", x1: controls[0].x, y1: controls[0].y, x: end.x, y: end.y });
+      } else if (seg.type === "b") {
+        out.push({ type: "b", x1: controls[0].x, y1: controls[0].y, x2: controls[1].x, y2: controls[1].y, x: end.x, y: end.y });
+      } else {
+        out.push({ type: "l", x: end.x, y: end.y });
+      }
+    }
+    return out;  }
+  function normalizeContourRoles(commands) {
+    const contours = splitContours(commands);
+    if (contours.length <= 1) return commands;
+    const polylines = contours.map(contourPolyline);
+    const infos = contours.map((contour, i) => {
+      const pts = polylines[i];
+      let depth = 0;
+      for (let j = 0; j < contours.length; j++) {
+        if (j === i) continue;
+        if (pointInPolygon(pts[0], polylines[j])) depth++;
+      }
+      return { contour, area: contourSignedArea(pts), isHole: depth % 2 === 1 };
+    });
+    const out = [];
+    for (const info of infos) {
+      let contour = info.contour;
+      const shouldReverse = info.isHole ? info.area > 0 : info.area < 0;
+      if (shouldReverse) contour = reverseContourCommands(contour);
+      out.push(...contour);
+    }
+    return out;
+  }
   async function convertTTFtoFaceTypeJson(arrayBuffer, options = {}) {
     const {
       reverseTypeface = false,
@@ -19445,7 +19551,8 @@
           reverseTypeface,
           restrictCharacters,
           restrictCharacterSet,
-          outputAsJson
+          outputAsJson,
+          weight: options.weight
         });
         resolve(
           {
@@ -19462,11 +19569,16 @@
   function convert(font, {
     reverseTypeface,
     restrictCharacters,
-    restrictCharacterSet
+    restrictCharacterSet,
+    weight
   }) {
-    var _a, _b, _c;
+    var _a, _b, _c, _d;
     const scale = 1e3 * 100 / ((font.unitsPerEm || 2048) * 72);
     const result = { glyphs: {} };
+    // 可变字体：按 wght 轴取变换后的字形轮廓（getTransform 返回插值后的 glyph 副本）。
+    const wghtAxis = font.tables.fvar?.axes?.find((axis) => axis.tag === "wght");
+    const useVariation = weight != null && wghtAxis && font.variation;
+    const transformed = useVariation ? new Map() : null;
     const restriction = {
       range: null,
       set: null
@@ -19506,13 +19618,40 @@
           needToExport = restriction.set.indexOf(glyphCharacter) !== -1;
         }
         if (needToExport) {
+          // getTransform 只有在 glyph.points 已加载时才变换轮廓，这里用 getPath(variation) 保证拿到插值后的 commands（fontSize=1 时坐标即字体单位）。
+          if (transformed && !transformed.has(glyph)) {
+            const varied = font.variation.getTransform(glyph, { wght: weight });
+            // fontSize=unitsPerEm 使 getPath 输出保持字体单位，与下方 scale 基准一致。
+            // getPath 输出时 y 已翻转（画布坐标系），这里翻回去与 typeface JSON 的字体单位坐标一致。
+            const rawCommands = glyph.getPath(0, 0, font.unitsPerEm || 1e3, { variation: { wght: weight } }, font).commands;
+            const variedCommands = rawCommands.map((cmd) => {
+              const flipped = { ...cmd };
+              if (cmd.y !== void 0) flipped.y = -cmd.y;
+              if (cmd.y1 !== void 0) flipped.y1 = -cmd.y1;
+              if (cmd.y2 !== void 0) flipped.y2 = -cmd.y2;
+              return flipped;
+            });
+            let xMin = Infinity;
+            let xMax = -Infinity;
+            for (const command of variedCommands) {
+              for (const pt of [command.x, command.x1, command.x2]) {
+                if (pt != null) {
+                  if (pt < xMin) xMin = pt;
+                  if (pt > xMax) xMax = pt;
+                }
+              }
+            }
+            transformed.set(glyph, { varied, variedCommands, xMin, xMax });
+          }
+          const entry = transformed ? transformed.get(glyph) : null;
+          const glyphSource = entry ? entry.varied : glyph;
+          const commands = reverseTypeface ? reverseCommands(entry ? entry.variedCommands : glyph.path.commands) : normalizeContourRoles(entry ? entry.variedCommands : glyph.path.commands);
           const token = {
-            ha: Math.round(((_a2 = glyph.advanceWidth) != null ? _a2 : 0) * scale),
-            x_min: Math.round(((_b2 = glyph.xMin) != null ? _b2 : 0) * scale),
-            x_max: Math.round(((_c2 = glyph.xMax) != null ? _c2 : 0) * scale),
+            ha: Math.round(((glyphSource.advanceWidth) != null ? glyphSource.advanceWidth : (_a2 = glyph.advanceWidth) != null ? _a2 : 0) * scale),
+            x_min: Math.round(((entry ? entry.xMin : glyph.xMin) != null ? (entry ? entry.xMin : glyph.xMin) : (_b2 = glyph.xMin) != null ? _b2 : 0) * scale),
+            x_max: Math.round(((entry ? entry.xMax : glyph.xMax) != null ? (entry ? entry.xMax : glyph.xMax) : (_c2 = glyph.xMax) != null ? _c2 : 0) * scale),
             o: ""
           };
-          const commands = reverseTypeface ? reverseCommands(glyph.path.commands) : glyph.path.commands;
           commands.forEach((command) => {
             const cmdType = command.type.toLowerCase() === "c" ? "b" : command.type.toLowerCase();
             token.o += cmdType + " ";
@@ -19546,6 +19685,15 @@
     };
     result.resolution = 1e3;
     result.original_font_information = font.tables.name;
+    // 可变轴信息：前端据此显示字重滑块（min/default/max）。
+    if ((_d = font.tables.fvar) == null ? void 0 : _d.axes) {
+      result.fontAxes = font.tables.fvar.axes.map((axis) => ({
+        tag: axis.tag,
+        min: axis.minValue,
+        default: axis.defaultValue,
+        max: axis.maxValue
+      }));
+    }
     const fontSubfamily = (_c = (_b = getPreferredName(font.names, "fontSubfamily")) == null ? void 0 : _b.toLowerCase()) != null ? _c : "";
     if (fontSubfamily.includes("bold")) {
       result.cssFontWeight = "bold";
@@ -19632,7 +19780,8 @@
   };
   var resolveUrl = (base, src) => new URL(src, base).toString();
   var fetchBuffer = async (url) => {
-    const response = await fetch(url, { referrerPolicy: "unsafe-url" });
+    // no-store：同上，避免读到缓存的 204 空响应；no-referrer：zeoseven 对带 Referer 的请求回 204。
+    const response = await fetch(url, { referrerPolicy: "no-referrer", cache: "no-store" });
     if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
     return response.arrayBuffer();
   };
@@ -19645,14 +19794,14 @@
     }
     return buffer;
   };
-  var convertSegments = async (segments) => {
+  var convertSegments = async (segments, weight) => {
     var _a;
     let mergedGlyphs;
     let primary;
     for (const segment of segments) {
       let result;
       try {
-        result = await convertTTFtoFaceTypeJson(await toTtfBuffer(segment));
+        result = await convertTTFtoFaceTypeJson(await toTtfBuffer(segment), { weight });
       } catch {
         continue;
       }
@@ -19678,8 +19827,9 @@
     return ranges.some(([start, end]) => codePoint >= start && codePoint <= end);
   };
   var subsetConcurrency = 3;
-  var downloadCssSubsets = async (cssUrl, subsets, resolve) => {
-    const glyphCache = cssGlyphsCache.get(cssUrl);
+  var downloadCssSubsets = async (cssUrl, subsets, resolve, weight) => {
+    const cacheKey = cssUrl + (weight != null ? "#w" + weight : "");
+    const glyphCache = cssGlyphsCache.get(cacheKey);
     const queue = subsets.filter((s) => !glyphCache.has(resolve(s.src)));
     let failed = 0;
     const worker = async () => {
@@ -19690,9 +19840,9 @@
         if (glyphCache.has(url)) continue;
         try {
           const buffer = await fetchBuffer(url);
-          const result = await convertTTFtoFaceTypeJson(await toTtfBuffer(buffer));
+          const result = await convertTTFtoFaceTypeJson(await toTtfBuffer(buffer), { weight });
           const glyphs = (_a = JSON.parse(result.data).glyphs) != null ? _a : {};
-          if (!cssPrimaryCache.has(cssUrl)) cssPrimaryCache.set(cssUrl, result);
+          if (!cssPrimaryCache.has(cacheKey)) cssPrimaryCache.set(cacheKey, result);
           glyphCache.set(url, glyphs);
         } catch (e) {
           failed += 1;
@@ -19703,29 +19853,37 @@
     await Promise.all(Array.from({ length: subsetConcurrency }, worker));
     return failed;
   };
-  var loadCssFontOnDemand = async (cssUrl, neededChars) => {
+  var loadCssFontOnDemand = async (cssUrl, neededChars, weight) => {
+    const cacheKey = cssUrl + (weight != null ? "#w" + weight : "");
     let faces = cssFacesCache.get(cssUrl);
     if (!faces) {
-      const response = await fetch(cssUrl, { referrerPolicy: "unsafe-url" });
+      // no-store：浏览器可能缓存了 CDN 之前的 204 空响应（max-age 内一直返回空）。
+      const response = await fetch(cssUrl, { referrerPolicy: "no-referrer", cache: "no-store" });
       if (!response.ok) throw new Error(`HTTP ${response.status} for ${cssUrl}`);
       const css = await response.text();
       faces = parseCssFontFaces(css);
       if (faces.length === 0) throw new Error("No @font-face rules found in CSS");
       cssFacesCache.set(cssUrl, faces);
-      cssGlyphsCache.set(cssUrl, /* @__PURE__ */ new Map());
     }
+    if (!cssGlyphsCache.has(cacheKey)) cssGlyphsCache.set(cacheKey, /* @__PURE__ */ new Map());
     const resolve = (src) => resolveUrl(cssUrl, src);
     const codePoints = [...neededChars].map((c) => c.codePointAt(0));
     const neededSubsets = faces.filter(
       (face) => codePoints.some((cp) => rangeCovers(face.unicodeRange, cp))
     );
-    const failed = await downloadCssSubsets(cssUrl, neededSubsets, resolve);
-    const glyphCache = cssGlyphsCache.get(cssUrl);
-    if (glyphCache.size === 0) throw new Error(`All font subsets failed to download for ${cssUrl}`);
+    let failed = await downloadCssSubsets(cssUrl, neededSubsets, resolve, weight);
+    let glyphCache = cssGlyphsCache.get(cacheKey);
+    // 网络抖动导致子集全部失败时重试一次（失败子集不进缓存，重试只下载缺失部分）。
+    if (glyphCache.size === 0 && failed > 0 && neededSubsets.length > 0) {
+      failed = await downloadCssSubsets(cssUrl, neededSubsets, resolve, weight);
+      glyphCache = cssGlyphsCache.get(cacheKey);
+    }
+    // 该 CSS 不包含所需字符（unicode-range 未覆盖）时返回空结果，由多 CSS 合并取其他分段。
+    if (glyphCache.size === 0) return JSON.stringify({ glyphs: {},});
     if (failed > 0) console.warn(`Remote font: ${failed}/${neededSubsets.length} subsets failed for ${cssUrl}`);
     let totalGlyphs = 0;
     for (const glyphs of glyphCache.values()) totalGlyphs += Object.keys(glyphs).length;
-    const merged = mergedJsonCache.get(cssUrl);
+    const merged = mergedJsonCache.get(cacheKey);
     if (merged && merged.count === totalGlyphs) {
       return merged.json;
     }
@@ -19735,27 +19893,51 @@
         if (!(char in mergedGlyphs)) mergedGlyphs[char] = glyph;
       }
     }
-    const primary = cssPrimaryCache.get(cssUrl);
+    const primary = cssPrimaryCache.get(cacheKey);
     const data2 = JSON.parse(primary.data);
     data2.glyphs = mergedGlyphs;
     const json = JSON.stringify(data2);
-    mergedJsonCache.set(cssUrl, { count: totalGlyphs, json });
+    mergedJsonCache.set(cacheKey, { count: totalGlyphs, json });
     return json;
   };
-  var isCssFontUrl = (url) => url.includes("result.css") || url.includes("css2?family=");
-  var loadWholeFont = async (fontUrl) => {
-    const cached = wholeFontCache.get(fontUrl);
+  var isCssFontUrl = (url) => url.includes("result.css") || url.includes("css2?family=") || url.includes(".css");
+  var loadWholeFont = async (fontUrl, weight) => {
+    const cacheKey = fontUrl + (weight != null ? "#w" + weight : "");
+    const cached = wholeFontCache.get(cacheKey);
     if (cached) return cached;
     const buffer = await fetchBuffer(fontUrl);
-    const result = await convertSegments([buffer]);
-    wholeFontCache.set(fontUrl, result.data);
+    const result = await convertSegments([buffer], weight);
+    wholeFontCache.set(cacheKey, result.data);
     return result.data;
   };
   var workerScope = self;
   workerScope.addEventListener("message", async (event) => {
-    const { id, fontUrl, chars } = event.data;
+    const { id, fontUrl, chars, weight } = event.data;
     try {
-      const json = isCssFontUrl(fontUrl) ? await loadCssFontOnDemand(fontUrl, new Set(chars)) : await loadWholeFont(fontUrl);
+      const urls = Array.isArray(fontUrl) ? fontUrl : [fontUrl];
+      let json;
+      if (urls.some((u) => isCssFontUrl(u))) {
+        const jsons = await Promise.all(urls.map((u) => loadCssFontOnDemand(u, new Set(chars), weight)));
+        if (jsons.length === 1) {
+          json = jsons[0];
+        } else {
+          const mergedGlyphs = {};
+          let primary = null;
+          for (const text of jsons) {
+            const parsed = JSON.parse(text);
+            // 元数据取第一个有字形的分段，空分段只贡献字形。
+            if (!primary && Object.keys(parsed.glyphs || {}).length > 0) primary = parsed;
+            for (const [char, glyph] of Object.entries(parsed.glyphs || {})) {
+              if (!(char in mergedGlyphs)) mergedGlyphs[char] = glyph;
+            }
+          }
+          if (!primary) primary = JSON.parse(jsons[0]);
+          primary.glyphs = mergedGlyphs;
+          json = JSON.stringify(primary);
+        }
+      } else {
+        json = await loadWholeFont(urls[0], weight);
+      }
       workerScope.postMessage({ id, json });
     } catch (e) {
       workerScope.postMessage({ id, error: e instanceof Error ? e.message : String(e) });

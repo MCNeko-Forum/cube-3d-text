@@ -7,6 +7,7 @@ import { mountPositionControl } from './position-control.js';
 import { mountMaterialPanel } from './material-panel.js';
 import { mountMaterialPresets } from './material-presets.js';
 import { mountBlockTexturePanel } from './block-texture-panel.js';
+import { mountOverlayPanel } from './overlay-panel.js';
 
 const NUMBER_FIELDS = [
   { labelKey: 'upDownRotate', field: 'rotY', min: -90, max: 90, step: 1, empty: 0 },
@@ -30,8 +31,8 @@ export function mountTextSettingsPanel(element, options = {}) {
   const onTextOptionsChange = options.onTextOptionsChange || (() => {});
   const onFontChange = options.onFontChange || (() => {});
   let materialType = 'preset';
-  let textureOpen = options.textureOpen !== false;
-  let overlayOpen = options.overlayOpen === true;
+  const textureOpen = options.textureOpen !== false;
+  const overlayOpen = options.overlayOpen === true;
   let disposed = false;
   const handles = [];
   let materialPresetsHandle = null;
@@ -43,6 +44,10 @@ export function mountTextSettingsPanel(element, options = {}) {
   let blockDensityField = null;
   let blockDensitySlider = null;
   let blockDensityInput = null;
+  let fontAxes = options.fontAxes || {};
+  let weightField = null;
+  let weightSlider = null;
+  let weightInput = null;
   let fontSelectorHandle = null;
   let posHandle = null;
   let contentField = null;
@@ -56,6 +61,31 @@ export function mountTextSettingsPanel(element, options = {}) {
 
   const patchOptions = patch => { textOptions = { ...textOptions, ...patch }; onTextOptionsChange(textOptions); };
   const displayFontValue = () => fontId || 'global';
+  // 当前生效字体的可变轴（单字体优先，回落到全局字体）。
+  const activeWghtAxis = () => {
+    const active = fontId || globalFontId;
+    const axes = fontAxes[active];
+    return Array.isArray(axes) ? axes.find(a => a.tag === 'wght') : null;
+  };
+  const clampWeight = value => {
+    const axis = activeWghtAxis();
+    const min = axis?.min ?? 100;
+    const max = axis?.max ?? 900;
+    if (!Number.isFinite(value)) return axis?.default ?? 400;
+    return Math.round(Math.min(Math.max(value, min), max));
+  };
+  const syncWeightRow = () => {
+    if (!weightField) return;
+    const visible = Boolean(activeWghtAxis());
+    weightField.hidden = !visible;
+    if (!visible) return;
+    const value = clampWeight(Number(textOptions.fontWeight));
+    if (weightSlider) weightSlider.value = String(value);
+    if (weightInput && !weightInput.matches(':focus-within')) weightInput.value = String(value);
+  };
+  const setWeight = value => {
+    patchOptions({ fontWeight: clampWeight(value) });
+  };
 
   const blockFaces = ['front', 'back', 'up', 'down', 'left', 'right'];
   const isBlockMaterial = material => Boolean(
@@ -110,9 +140,10 @@ export function mountTextSettingsPanel(element, options = {}) {
     return node;
   };
 
-  const collapse = (titleKey, open, onToggle, bodyBuilder) => {
+  // 折叠区直接用 mdui Collapse 组件：内容常驻 DOM，展开/收起动画和状态都交给组件。
+  const collapse = (titleKey, open, bodyBuilder) => {
     const wrap = document.createElement('mdui-collapse');
-    wrap.className = `section-collapse ${open ? 'open' : ''}`;
+    wrap.className = 'section-collapse';
     const item = document.createElement('mdui-collapse-item');
     item.setAttribute('value', titleKey);
     const header = document.createElement('div');
@@ -126,18 +157,18 @@ export function mountTextSettingsPanel(element, options = {}) {
     title.className = 'section-collapse-title';
     header.append(chevron, title);
     item.append(header);
-    if (open) {
-      const body = document.createElement('div');
-      body.className = 'section-collapse-body';
-      bodyBuilder(body);
-      item.append(body);
-    }
+    const body = document.createElement('div');
+    body.className = 'section-collapse-body';
+    bodyBuilder(body);
+    item.append(body);
     wrap.append(item);
     wrap.value = open ? [titleKey] : [];
     wrap.addEventListener('change', e => {
       if (e.target !== wrap) return;
       const values = Array.isArray(wrap.value) ? wrap.value : [wrap.value];
-      onToggle(values.includes(titleKey));
+      const expanded = values.includes(titleKey);
+      chevron.textContent = expanded ? 'expand_more' : 'chevron_right';
+      header.setAttribute('aria-expanded', String(expanded));
     });
     return wrap;
   };
@@ -188,6 +219,9 @@ export function mountTextSettingsPanel(element, options = {}) {
       builtinFontsLicence: options.builtinFontsLicence,
       showUploadButton: false,
       onDeleteFont: options.deleteFont,
+      onAddLinkFont: options.onAddLinkFont,
+      onAddLocalFont: options.onAddLocalFont,
+      isCustomFont: options.isCustomFont,
       allowGlobalFont: true,
       globalFontId,
     });
@@ -311,9 +345,47 @@ export function mountTextSettingsPanel(element, options = {}) {
     stack.append(blockDensityField);
     syncBlockDensityRow();
 
+    // 字重：仅当前字体是带 wght 轴的可变字体时显示。
+    weightField = document.createElement('div');
+    weightField.className = 'settings-field setting-row numeric-row font-weight-row';
+    weightField.hidden = true;
+    const weightLabel = i18nText(document.createElement('span'), 'fontWeight');
+    weightLabel.className = 'setting-label numeric-label';
+    weightSlider = document.createElement('mdui-slider');
+    const axis0 = activeWghtAxis();
+    weightSlider.setAttribute('min', String(axis0?.min ?? 100));
+    weightSlider.setAttribute('max', String(axis0?.max ?? 900));
+    weightSlider.setAttribute('step', '1');
+    weightInput = document.createElement('mdui-text-field');
+    weightInput.className = 'numeric-input';
+    weightInput.setAttribute('type', 'number');
+    weightInput.setAttribute('variant', 'outlined');
+    const syncWeightInputs = () => {
+      const value = clampWeight(Number(textOptions.fontWeight));
+      weightSlider.value = String(value);
+      weightInput.value = String(value);
+    };
+    weightSlider.addEventListener('input', e => {
+      const num = Number(e.target?.value);
+      if (!Number.isFinite(num)) return;
+      setWeight(num);
+      syncWeightInputs();
+    });
+    weightInput.addEventListener('input', e => {
+      const raw = e.target?.value;
+      if (typeof raw !== 'string' || raw === '' || raw === '-') return;
+      const num = Number(raw);
+      if (!Number.isFinite(num)) return;
+      setWeight(num);
+      weightSlider.value = String(clampWeight(num));
+    });
+    weightInput.addEventListener('focusout', syncWeightInputs);
+    weightField.append(weightLabel, weightSlider, weightInput);
+    stack.append(weightField);
+    syncWeightRow();
+
     // 材质折叠
     stack.append(collapse('texture', textureOpen,
-      next => { textureOpen = next; render(); },
       body => {
         const tabs = document.createElement('mdui-tabs');
         tabs.setAttribute('value', materialType);
@@ -373,17 +445,13 @@ export function mountTextSettingsPanel(element, options = {}) {
 
     // overlay 折叠
     stack.append(collapse('overlay.title', overlayOpen,
-      next => { overlayOpen = next; render(); },
       body => {
-        // 叠加纹理预览脚本较大，只有展开叠加效果时才加载。
-        void import('./overlay-panel.js').then(({ mountOverlayPanel }) => {
-          if (disposed || !body.isConnected) return;
-          overlayHandle = mountOverlayPanel(body, {
-            overlay: textOptions.overlay,
-            onChange: o => patchOptions({ overlay: o }),
-          });
-          if (overlayHandle) handles.push(overlayHandle);
+        // 面板随设置面板一起挂载，展开时直接可见，不用再等动态 import。
+        overlayHandle = mountOverlayPanel(body, {
+          overlay: textOptions.overlay,
+          onChange: o => patchOptions({ overlay: o }),
         });
+        if (overlayHandle) handles.push(overlayHandle);
       }));
 
     // 通用 data-i18n 属性更新（例如 mdui-text-field 的 label 属性）。
@@ -436,11 +504,17 @@ export function mountTextSettingsPanel(element, options = {}) {
         blockTextureHandle?.setMaterials?.(textOptions.materials);
         syncBlockDensityRow();
         if (textOptions.overlay !== undefined) overlayHandle?.setOverlay?.(textOptions.overlay);
+        syncWeightRow();
       }
       if (next.fontId !== undefined) {
         // null 表示该文字未单独指定字体，应回落到“使用全局字体”。
         fontId = next.fontId || undefined;
         fontSelectorHandle?.setValue?.(displayFontValue());
+        syncWeightRow();
+      }
+      if (next.fontAxes) {
+        fontAxes = next.fontAxes;
+        syncWeightRow();
       }
       if (next.fontsMap || next.globalFontId !== undefined) {
         if (next.fontsMap) fontsMap = next.fontsMap;

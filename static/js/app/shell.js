@@ -90,6 +90,54 @@ function allFonts() {
   return { ...builtinFontsMap, ...remoteFontsMap, ...getCustomFonts() };
 }
 
+const FONT_FILE_PATTERN = /\.(ttf|otf|woff2?)$/i;
+
+const isCustomFontName = fontName => Object.prototype.hasOwnProperty.call(getCustomFonts(), fontName);
+
+function isHttpFontUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+// 外链字体没有单独的命名字段，从地址里取一个可读名字（family 参数 / 文件名 / 主机名）。
+function fontNameFromUrl(value) {
+  try {
+    const url = new URL(value);
+    const family = url.searchParams.get('family');
+    if (family) return family.split(':')[0].replace(/\+/g, ' ').trim();
+    const segments = url.pathname.split('/').filter(Boolean);
+    const last = segments.length ? decodeURIComponent(segments[segments.length - 1]) : '';
+    const base = last.replace(/\.[a-z0-9]+$/i, '').trim();
+    if (base && !/^(result|index|style|css2?|fonts?|font)$/i.test(base)) return base;
+    return url.hostname;
+  } catch {
+    return '';
+  }
+}
+
+const fontNameFromFile = file => String(file?.name || '').replace(/\.[^.]+$/, '').trim();
+
+// 重名时追加序号，避免覆盖内置/远程字体；同一自定义字体再次添加时复用原名字。
+function uniqueCustomFontName(base, source) {
+  const fonts = allFonts();
+  const custom = getCustomFonts();
+  const trimmed = String(base || '').trim() || lang('customFont.namePlaceHolder');
+  let candidate = trimmed;
+  for (let index = 2; fonts[candidate]; index += 1) {
+    const existing = custom[candidate];
+    const sameFont = source
+      ? existing === source
+      : typeof existing === 'string' && existing.startsWith('custom:');
+    if (sameFont) break;
+    candidate = `${trimmed} (${index})`;
+  }
+  return candidate;
+}
+
 function normalizeWorkspaceData(data) {
   if (!data || !Array.isArray(data.texts)) return null;
   return {
@@ -122,6 +170,7 @@ const controller = {
   lastDefaultLanguage: window.cubeApp?.getLanguage?.() || 'zh_hans',
   scene: null,
   settingsHandle: null,
+  fontAxes: {},
   cameraHandle: null,
   renderOverlayHidden: false,
   skillDocs: {},
@@ -197,6 +246,10 @@ async function pushTexts() {
         if (!loading && controller.renderOverlay === overlay) controller.renderOverlay = null;
         controller.renderOverlayHidden = !loading;
       },
+      onAxesLoaded(axes) {
+        controller.fontAxes = { ...controller.fontAxes, ...axes };
+        controller.settingsHandle?.setState?.({ fontAxes: controller.fontAxes });
+      },
     });
   } catch (error) {
     console.error('[cube-shell] 文字渲染失败', error);
@@ -216,12 +269,91 @@ function updatePanelState() {
     fontId: text.fontId ?? null,
     globalFontId: effectiveFontId(),
     fontsMap: allFonts(),
+    fontAxes: controller.fontAxes || {},
     materials: text.opts?.materials,
     materialCollections: controller.materialState.collections,
     loadedMaterials: controller.materialState.loadedMaterials,
     materialsLoading: controller.materialState.isLoading,
     materialsError: controller.materialState.error,
   });
+}
+
+// 自定义字体增删后把最新字体表同步给文字面板与相机面板。
+function refreshFontsState() {
+  const fontsMap = allFonts();
+  const text = controller.texts[controller.selectedIndex];
+  controller.settingsHandle?.setState?.({
+    fontsMap,
+    fontId: text?.fontId ?? null,
+    globalFontId: effectiveFontId(),
+  });
+  controller.cameraHandle?.setState?.({ fontsMap, selectedFont: effectiveFontId() });
+}
+
+function addLinkFont(rawUrl) {
+  const url = String(rawUrl || '').trim();
+  if (!isHttpFontUrl(url)) {
+    message.error(lang('customFont.invalidUrl'));
+    return undefined;
+  }
+  const fonts = getCustomFonts();
+  const name = uniqueCustomFontName(fontNameFromUrl(url), url);
+  fonts[name] = url;
+  try {
+    localStorage.setItem('customFonts', JSON.stringify(fonts));
+  } catch {
+    message.error(lang('customFont.failed'));
+    return undefined;
+  }
+  refreshFontsState();
+  message.success(lang('customFont.success'));
+  return name;
+}
+
+async function uploadFont(file) {
+  if (!file || !FONT_FILE_PATTERN.test(file.name || '')) {
+    message.error(lang('customFont.failed'));
+    return undefined;
+  }
+  try {
+    const { convertFontFileToJson, storeCustomFontData } = await import('../scene/font-bridge.js');
+    const json = await convertFontFileToJson(file);
+    const name = uniqueCustomFontName(fontNameFromFile(file), '');
+    const fontKey = `font-${name}`;
+    await storeCustomFontData(fontKey, json);
+    const fonts = getCustomFonts();
+    fonts[name] = `custom:${fontKey}`;
+    localStorage.setItem('customFonts', JSON.stringify(fonts));
+    refreshFontsState();
+    message.success(lang('customFont.success'));
+    return name;
+  } catch (error) {
+    console.error('[cube-shell] 字体文件解析失败', error);
+    message.error(lang('customFont.failed'));
+    return undefined;
+  }
+}
+
+function deleteFont(fontName) {
+  const fonts = getCustomFonts();
+  if (!Object.prototype.hasOwnProperty.call(fonts, fontName)) return;
+  const source = fonts[fontName];
+  delete fonts[fontName];
+  try { localStorage.setItem('customFonts', JSON.stringify(fonts)); } catch { /* ignore */ }
+  // 设备字体同时存在 IndexedDB 里，一起清理。
+  if (typeof source === 'string' && source.startsWith('custom:')) {
+    const fontKey = source.slice('custom:'.length);
+    void import('../scene/font-bridge.js')
+      .then(({ removeCustomFontData }) => removeCustomFontData(fontKey))
+      .catch(error => console.error('[cube-shell] 自定义字体清理失败', error));
+  }
+  for (const text of controller.texts) {
+    if (text.fontId === fontName) delete text.fontId;
+  }
+  if (controller.globalFontId === fontName) controller.globalFontId = defaultFontFor(controller.language);
+  refreshFontsState();
+  pushTexts();
+  scheduleSave();
 }
 
 function renderTabs() {
@@ -357,7 +489,12 @@ async function setupSettingsPanel() {
     fontId: text.fontId,
     globalFontId: effectiveFontId(),
     fontsMap: allFonts(),
+    fontAxes: controller.fontAxes || {},
     showUploadButton: false,
+    onAddLinkFont: addLinkFont,
+    onAddLocalFont: uploadFont,
+    isCustomFont: isCustomFontName,
+    deleteFont,
     onTextChange(next) {
       const current = controller.texts[controller.selectedIndex];
       if (!current || current.content === next) return;
@@ -391,6 +528,8 @@ async function setupSettingsPanel() {
       if (!current) return;
       if (next) current.fontId = next;
       else delete current.fontId;
+      // 切换字体后字重滑块按新字体的可变轴显隐。
+      controller.settingsHandle?.setState?.({ fontId: next ?? null, fontAxes: controller.fontAxes || {} });
       controller.dirty = true;
       controller.activePresetId = null;
       pushTexts();
@@ -425,21 +564,13 @@ async function setupCameraPanel() {
       controller.globalFontId = next;
       controller.fontDirty = true;
       controller.settingsHandle?.setState?.({ globalFontId: next });
+      controller.cameraHandle?.setState?.({ selectedFont: next });
       pushTexts();
     },
-    uploadFont: async file => {
-      message.warning(lang('customFont.upload') + ': ' + file.name);
-      return undefined;
-    },
-    deleteFont: fontName => {
-      try {
-        const fonts = getCustomFonts();
-        delete fonts[fontName];
-        localStorage.setItem('customFonts', JSON.stringify(fonts));
-      } catch { /* ignore */ }
-      if (controller.globalFontId === fontName) controller.globalFontId = defaultFontFor(controller.language);
-      pushTexts();
-    },
+    uploadFont,
+    deleteFont,
+    onAddLinkFont: addLinkFont,
+    isCustomFont: isCustomFontName,
   });
 }
 
@@ -510,6 +641,20 @@ function setupToolbar() {
   });
   const dropdown = exportMenu?.closest('mdui-dropdown');
   dropdown?.addEventListener('click', () => setTimeout(() => window.dispatchEvent(new Event('scroll')), 500));
+}
+
+function setupInputBlurOnOutsidePointer() {
+  // 移动端触摸 mdui-slider 等控件时，浏览器不会把焦点从文字输入框移走
+  // （slider 内部是 <label> 包 <input type="range">，触摸只触发点击、不切换焦点），
+  // 输入框会一直保持选中态、软键盘收不起来。这里在输入框外按下指针时主动失焦。
+  document.addEventListener('pointerdown', event => {
+    const active = document.activeElement;
+    if (!active || active === document.body) return;
+    const tag = active.localName;
+    if (tag !== 'mdui-text-field' && tag !== 'input' && tag !== 'textarea') return;
+    if (active === event.target || active.contains(event.target)) return;
+    active.blur();
+  }, true);
 }
 
 // 工具按钮按实际可用宽度逐级缩略：完整文字 → 简短文字 → 单图标。
@@ -759,6 +904,7 @@ async function init() {
   setupTabs();
   setupToolbar();
   setupToolbarLabelMode();
+  setupInputBlurOnOutsidePointer();
   await Promise.all([
     setupSettingsPanel(),
     setupPresets(),

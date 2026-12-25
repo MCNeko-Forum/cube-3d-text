@@ -1,6 +1,13 @@
 // 原生标题渲染 API：移植 src/utils/titleRender.ts，并直接复用已移植的原生场景。
-import { builtinFontsMap, builtinFontsTextureYOffset } from '../scene/fonts.js';
+import { builtinFontsTextureYOffset } from '../scene/fonts.js';
 import { materialLoader } from './material-loader.js';
+import { getFontCatalog } from './font-catalog.js';
+import {
+  BLOCK_FACES,
+  getBlockCatalogMeta,
+  loadLocalCatalog,
+  resolveFaceTextures,
+} from '../panels/block-texture-data.js';
 
 export const TITLE_DEFAULTS = {
   width: 1200,
@@ -29,9 +36,13 @@ function numberAt(value, path, fallback, min, max) {
 
 export async function getCapabilities() {
   const presets = await materialLoader.loadAllMaterials();
+  // 方块清单只用于报告在线地址和数量；读取失败（离线等）不影响其余能力。
+  await loadLocalCatalog().catch(() => {});
+  const fontCatalog = getFontCatalog();
   return {
     version: 1,
-    fonts: Object.keys(builtinFontsMap),
+    fonts: Object.keys(fontCatalog),
+    fontDetails: fontCatalog,
     materialPresets: [...presets].map(([id, material]) => {
       const colors = [material.front, material.up, material.outline].flatMap(face => {
         if (face.mode === 'color') return [face.color];
@@ -44,6 +55,7 @@ export async function getCapabilities() {
         colors: [...new Set(colors)].slice(0, 4),
       };
     }),
+    blockCatalog: getBlockCatalogMeta(),
     defaults: TITLE_DEFAULTS,
   };
 }
@@ -62,6 +74,7 @@ export async function prepareTitle(spec) {
   }
 
   const presets = await materialLoader.loadIndex();
+  const fontCatalog = getFontCatalog();
   const lines = input.lines.map((raw, index) => {
     const line = objectAt(raw, `spec.lines[${index}]`);
     if (typeof line.text !== 'string' || !line.text.trim() || line.text.length > 80) {
@@ -69,16 +82,21 @@ export async function prepareTitle(spec) {
     }
     const fontId = line.fontId === undefined ? TITLE_DEFAULTS.fontId : line.fontId;
     const presetId = line.presetId === undefined ? TITLE_DEFAULTS.presetId : line.presetId;
-    if (typeof fontId !== 'string' || !(fontId in builtinFontsMap)) {
-      throw new Error(`spec.lines[${index}].fontId is not an available built-in font`);
+    if (typeof fontId !== 'string' || !(fontId in fontCatalog)) {
+      throw new Error(`spec.lines[${index}].fontId is not an available font`);
     }
     if (typeof presetId !== 'string' || !presets.includes(presetId)) {
       throw new Error(`spec.lines[${index}].presetId is not an available material preset`);
+    }
+    if (line.blockId !== undefined && (typeof line.blockId !== 'string' || !line.blockId.trim())) {
+      throw new Error(`spec.lines[${index}].blockId must be a non-empty string`);
     }
     return {
       text: line.text,
       fontId,
       presetId,
+      blockId: line.blockId,
+      blockDensity: numberAt(line.blockDensity, `spec.lines[${index}].blockDensity`, 1, 0.1, 16),
       size: numberAt(line.size, `spec.lines[${index}].size`, 10, 1, 50),
       depth: numberAt(line.depth, `spec.lines[${index}].depth`, 3, 0.1, 20),
       outlineWidth: numberAt(line.outlineWidth, `spec.lines[${index}].outlineWidth`, 0.4, 0, 3),
@@ -92,10 +110,47 @@ export async function prepareTitle(spec) {
     };
   });
 
+  // 原版方块：清单在线读取（getCapabilities().blockCatalog.url），blockId 取其中 blocks[].id。
+  const blockIds = [...new Set(lines.filter(line => line.blockId).map(line => line.blockId))];
+  const blockTextures = new Map();
+  if (blockIds.length > 0) {
+    const catalog = await loadLocalCatalog();
+    for (const blockId of blockIds) {
+      const index = lines.findIndex(line => line.blockId === blockId);
+      if (!catalog.some(block => block.id === blockId)) {
+        throw new Error(`spec.lines[${index}].blockId is not an available vanilla block`);
+      }
+      const resolved = await resolveFaceTextures(blockId);
+      if (!resolved) throw new Error(`spec.lines[${index}].blockId has no vanilla block textures`);
+      blockTextures.set(blockId, resolved);
+    }
+  }
+
   const uniquePresets = [...new Set(lines.map(line => line.presetId))];
   const materials = new Map(await Promise.all(
     uniquePresets.map(async id => [id, await materialLoader.loadMaterial(id)])
   ));
+  // 方块贴图替换六个面，轮廓仍沿用 presetId 的材质（与交互界面选「原版方块」时一致）。
+  const materialFor = line => {
+    const base = materials.get(line.presetId);
+    if (!line.blockId) return base;
+    const resolved = blockTextures.get(line.blockId);
+    const next = { ...base };
+    for (const face of BLOCK_FACES) {
+      const texture = resolved.faces?.[face] || resolved.primary;
+      if (!texture) continue;
+      next[face] = {
+        mode: 'image',
+        image: texture.url,
+        repeatX: line.blockDensity,
+        repeatY: line.blockDensity,
+        offsetX: 0,
+        offsetY: 0,
+        blockTexture: true,
+      };
+    }
+    return next;
+  };
   const totalHeight = lines.reduce((sum, line) => sum + line.size * 1.25, 0);
   let cursor = totalHeight / 2;
   const texts = lines.map(line => {
@@ -116,7 +171,7 @@ export async function prepareTitle(spec) {
         rotX: line.rotX,
         rotY: line.rotY,
         rotZ: line.rotZ,
-        materials: materials.get(line.presetId),
+        materials: materialFor(line),
       },
       position: [0, 0, 0],
       rotation: [0, 0, 0],

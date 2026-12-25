@@ -4,6 +4,8 @@ import { getFontDisplayName, builtinFontsLicence } from '../scene/fonts.js';
 import { gLang } from '../i18n/index.js';
 import { appEvents } from '../core/events.js';
 
+const FONT_FILE_ACCEPT = '.ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2';
+
 export function mountFontSelector(element, options = {}) {
   const container = typeof element === 'string' ? document.querySelector(element) : element;
   if (!container) return null;
@@ -12,6 +14,9 @@ export function mountFontSelector(element, options = {}) {
   const onChange = options.onChange || (() => {});
   const onUploadClick = options.onUploadClick;
   const onDeleteFont = options.onDeleteFont;
+  const onAddLinkFont = options.onAddLinkFont;
+  const onAddLocalFont = options.onAddLocalFont;
+  const isCustomFont = typeof options.isCustomFont === 'function' ? options.isCustomFont : null;
   const showUploadButton = options.showUploadButton !== false;
   const allowGlobalFont = options.allowGlobalFont === true;
   let globalFontId = options.globalFontId;
@@ -20,12 +25,21 @@ export function mountFontSelector(element, options = {}) {
   let mountedSelect = null;
   let metaRoot = null;
   let optionKeys = '';
+  let linkField = null;
+  let fileInput = null;
+  let linkPending = false;
 
   const currentValue = () => value;
 
+  const hideLinkField = () => { if (linkField) linkField.hidden = true; };
+
   const renderMeta = root => {
+    if (!root) return;
     const licenceInfo = value !== 'global' ? builtinFontsLicence[value] : undefined;
-    const canDelete = Boolean(onDeleteFont) && Boolean(fontsMap[value]?.startsWith('custom:'));
+    const fontSource = fontsMap[value];
+    const fontSourceStr = typeof fontSource === 'string' ? fontSource : '';
+    const canDelete = Boolean(onDeleteFont)
+      && (isCustomFont ? isCustomFont(value) : fontSourceStr.startsWith('custom:'));
     const existing = root.querySelector('.font-selector-meta');
     // 语言或字体变化时原位更新，避免反复销毁 mdui-tooltip 触发 WebKit 内部异常。
     if (existing && licenceInfo && !canDelete && existing.dataset.kind === 'licence') {
@@ -78,6 +92,26 @@ export function mountFontSelector(element, options = {}) {
     metaRoot = meta;
   };
 
+  // 添加字体成功后选中它：重新渲染过的下拉也要用最新的 mountedSelect。
+  const selectFont = name => {
+    value = name;
+    if (mountedSelect) mountedSelect.value = value;
+    onChange(value);
+    renderMeta(container.querySelector('.font-selector'));
+  };
+
+  // 下拉里的操作入口：没有 value，mdui-select 不会把它当成可选字体。
+  const actionItem = (action, labelKey) => {
+    const item = document.createElement('mdui-menu-item');
+    item.dataset.fontAction = action;
+    item.dataset.i18nKey = labelKey;
+    const main = document.createElement('span');
+    main.className = 'font-option-main';
+    main.textContent = gLang(labelKey);
+    item.append(main);
+    return item;
+  };
+
   const render = () => {
     if (disposed) return;
     container.replaceChildren();
@@ -112,7 +146,71 @@ export function mountFontSelector(element, options = {}) {
       item.append(main);
       select.append(item);
     }
+    if (onAddLinkFont) {
+      const item = actionItem('link', 'fontLink');
+      item.addEventListener('click', event => {
+        // 阻止 mdui-menu 点击项时把焦点抢回菜单项，否则刚显示的地址框会立刻失焦。
+        event.stopPropagation();
+        const dropdown = select.shadowRoot?.querySelector('mdui-dropdown');
+        if (dropdown) dropdown.open = false;
+        if (!linkField) return;
+        linkField.hidden = false;
+        requestAnimationFrame(() => linkField.focus?.());
+      });
+      select.append(item);
+    }
+    if (onAddLocalFont) {
+      const item = actionItem('local', 'fontLocal');
+      item.addEventListener('click', () => {
+        hideLinkField();
+        fileInput?.click();
+      });
+      select.append(item);
+    }
     root.append(select);
+
+    // 自定义外链字体：地址输入框，回车或失焦后添加并选中。
+    linkField = document.createElement('mdui-text-field');
+    linkField.className = 'font-link-field';
+    linkField.setAttribute('variant', 'outlined');
+    linkField.setAttribute('label', gLang('fontUrl'));
+    linkField.setAttribute('placeholder', 'https://example.com/font.woff2');
+    linkField.setAttribute('data-i18n', 'fontUrl');
+    linkField.setAttribute('data-i18n-attr', 'label');
+    linkField.hidden = true;
+    linkField.addEventListener('change', async () => {
+      const field = linkField;
+      const url = String(field?.value || '').trim();
+      if (!url || !onAddLinkFont || linkPending) return;
+      linkPending = true;
+      try {
+        const name = await onAddLinkFont(url);
+        if (typeof name === 'string' && name) {
+          field.value = '';
+          field.hidden = true;
+          selectFont(name);
+        }
+      } finally {
+        linkPending = false;
+      }
+    });
+    root.append(linkField);
+
+    // 选择设备上的字体：读取本地字体文件，交给外部转换并加入字体列表。
+    fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.hidden = true;
+    fileInput.accept = FONT_FILE_ACCEPT;
+    fileInput.addEventListener('change', async () => {
+      const input = fileInput;
+      const file = input?.files?.[0];
+      if (input) input.value = '';
+      if (!file || !onAddLocalFont) return;
+      const name = await onAddLocalFont(file);
+      if (typeof name === 'string' && name) selectFont(name);
+    });
+    root.append(fileInput);
+
     container.append(root);
 
     // mdui-select 在连接 DOM 后才初始化 shadow DOM，value 必须后置，否则选中项为空。
@@ -129,6 +227,7 @@ export function mountFontSelector(element, options = {}) {
         value = next;
         onChange(next);
         renderMeta(root);
+        hideLinkField();
       }
       // 单选后立即收起下拉。
       const dropdown = select.shadowRoot?.querySelector('mdui-dropdown');
@@ -156,6 +255,10 @@ export function mountFontSelector(element, options = {}) {
     for (const item of select.querySelectorAll('mdui-menu-item')) {
       const main = item.querySelector('.font-option-main');
       if (!main) continue;
+      if (item.dataset.fontAction) {
+        main.textContent = gLang(item.dataset.i18nKey);
+        continue;
+      }
       const name = item.getAttribute('value');
       if (name === 'global') {
         const globalLabel = main.querySelector('.font-global-label') || main;
@@ -164,6 +267,7 @@ export function mountFontSelector(element, options = {}) {
         main.textContent = getFontDisplayName(name, gLang);
       }
     }
+    if (linkField) linkField.setAttribute('label', gLang('fontUrl'));
     // mdui-select 把选中文本缓存在 shadow DOM 的 trigger input 里，直接同步为新语言文本。
     let displayText = '';
     for (const item of select.querySelectorAll('mdui-menu-item')) {

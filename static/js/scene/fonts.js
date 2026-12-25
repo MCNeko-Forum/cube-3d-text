@@ -54,9 +54,7 @@ var builtinFontsMap = {
   "\u9510\u5B57\u592A\u7A7A\u5386\u9669\u50CF\u7D20\u7B80": fontUrl("/font/REEJI-TaikoMagicGB-Flash_Regular.json"),
   "Minecraft Ten": fontUrl("/font/Minecraft_Ten_Regular.json"),
   "Fusion Pixel 8px": fontUrl("/font/Fusion_Pixel_8px_Proportional_zh_hans_Regular.json"),
-  "Fusion Pixel 10px": fontUrl("/font/Fusion_Pixel_10px_Proportional_zh_hans_Regular.json"),
-  "\u5F97\u610F\u9ED1": fontUrl("/font/Smiley_Sans_Oblique_Regular.json"),
-  "Unifont ASCII": fontUrl("/font/Unifont_ASCII_Regular.json")
+  "Fusion Pixel 10px": fontUrl("/font/Fusion_Pixel_10px_Proportional_zh_hans_Regular.json")
 };
 var builtinFontsTextureYOffset = {
   "\u6C49\u4EEA\u529B\u91CF\u9ED1(\u7B80)": 0,
@@ -81,6 +79,8 @@ var fontNameTranslationKeys = {
   "\u6E38\u8DA3\u4F53": "fontNames.childFunSans",
   "\u5FEB\u53BB\u5199\u4F5C\u4E1A CJK": "fontNames.cefCjk",
   "\u971E\u9E5C\u6587\u6977 TC": "fontNames.lxgwWenKai",
+  "Monocraft": "fontNames.monocraft",
+  "Jigmo": "fontNames.jigmo",
   "Minecraft\uFF08\u539F\u7248\u5B57\u4F53\uFF09": "fontNames.minecraft"
 };
 var getFontDisplayName = (fontName, gLang) => {
@@ -172,6 +172,16 @@ var builtinFontsLicence = {
     tagColor: "success",
     tag: "fontLicence.sil",
     tagTooltip: "fontLicence.wenkaiTooltip"
+  },
+  "Monocraft": {
+    tagColor: "success",
+    tag: "fontLicence.sil",
+    tagTooltip: "fontLicence.monocraftTooltip"
+  },
+  "Jigmo": {
+    tagColor: "success",
+    tag: "fontLicence.sil",
+    tagTooltip: "fontLicence.jigmoTooltip"
   },
   "YurukaStd": {
     tagColor: "orange",
