@@ -8,6 +8,7 @@
 //   vendor/   本地第三方库
 
 import './app/runtime.js';
+import './meme-credit.js';
 import './app/scene-api.js';
 import './app/panels-api.js';
 import './app/shell.js';
