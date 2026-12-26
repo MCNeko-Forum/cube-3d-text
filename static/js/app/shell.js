@@ -359,34 +359,61 @@ function deleteFont(fontName) {
 function renderTabs() {
   const tabs = query('#mobile-tabs');
   if (!tabs) return;
-  const activeKey = controller.selectedIndex + 1;
-  const key = String(activeKey);
-  tabs.replaceChildren();
+  const key = String(controller.selectedIndex + 1);
+  // 不能整体重建 <mdui-tab>：mdui-tabs 只在 value 变化时才重新匹配激活项，
+  // 重建子节点会让它记录的 activeKey 指向已移除的元素；value 又没变化时
+  // 选中态（含指示条）就会丢失。这里复用已有节点，只更新文字并增减数量。
+  const addTab = tabs.querySelector(':scope > mdui-tab.tab-add-text');
+  const addPanel = tabs.querySelector(':scope > mdui-tab-panel[value="add"]');
+  const textTabs = [...tabs.querySelectorAll(':scope > mdui-tab:not(.tab-add-text)')];
+  const textPanels = [...tabs.querySelectorAll(':scope > mdui-tab-panel:not([value="add"])')];
+
+  for (let index = textTabs.length - 1; index >= controller.texts.length; index -= 1) {
+    textTabs[index].remove();
+    textPanels[index]?.remove();
+  }
   controller.texts.forEach((text, index) => {
-    const tab = element('mdui-tab', null);
-    tab.setAttribute('value', String(index + 1));
-    const label = element('span', 'tab-label');
-    if (text.content) label.textContent = text.content;
-    else label.textContent = lang('textPanelTitle');
-    tab.append(label);
-    tabs.append(tab);
+    let tab = textTabs[index];
+    if (!tab) {
+      tab = element('mdui-tab', null);
+      tab.setAttribute('value', String(index + 1));
+      tab.append(element('span', 'tab-label'));
+      tabs.insertBefore(tab, addTab ?? addPanel ?? null);
+    }
+    let label = tab.querySelector('.tab-label');
+    if (!label) {
+      label = element('span', 'tab-label');
+      tab.append(label);
+    }
+    // 静态模板里的 label 带 data-i18n，切语言时会被写回「文字N」；改由这里按内容刷新。
+    label.removeAttribute('data-i18n');
+    label.removeAttribute('data-i18n-param-index');
+    const title = text.content || lang('textPanelTitle');
+    if (label.textContent !== title) label.textContent = title;
+
+    if (!textPanels[index]) {
+      const panel = element('mdui-tab-panel');
+      panel.setAttribute('slot', 'panel');
+      panel.setAttribute('value', String(index + 1));
+      panel.id = `text-panel-${index + 1}`;
+      tabs.insertBefore(panel, addPanel ?? null);
+    }
   });
-  const add = element('mdui-tab', 'tab-add-text');
-  add.setAttribute('value', 'add');
+
+  let add = addTab;
+  if (!add) {
+    add = element('mdui-tab', 'tab-add-text');
+    add.setAttribute('value', 'add');
+    tabs.insertBefore(add, addPanel ?? null);
+  }
   setI18nText(add, 'addTextShort');
-  tabs.append(add);
-  controller.texts.forEach((_, index) => {
+  if (!addPanel) {
     const panel = element('mdui-tab-panel');
     panel.setAttribute('slot', 'panel');
-    panel.setAttribute('value', String(index + 1));
-    panel.id = `text-panel-${index + 1}`;
+    panel.setAttribute('value', 'add');
+    panel.id = 'text-panel-add';
     tabs.append(panel);
-  });
-  const addPanel = element('mdui-tab-panel');
-  addPanel.setAttribute('slot', 'panel');
-  addPanel.setAttribute('value', 'add');
-  addPanel.id = 'text-panel-add';
-  tabs.append(addPanel);
+  }
   tabs.value = key;
 }
 
