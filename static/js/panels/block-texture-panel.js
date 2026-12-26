@@ -34,6 +34,13 @@ const isBlockMaterial = material => Boolean(
     || (typeof material.image === 'string' && material.image.includes('/textures/block/')))
 );
 
+// .../textures/block/slime_block.png → slime_block
+const blockTextureNameFromUrl = url => {
+  if (typeof url !== 'string') return '';
+  const match = /\/textures\/block\/([^/?#]+)\.png(?:[?#]|$)/.exec(url);
+  return match ? match[1] : '';
+};
+
 export function mountBlockTexturePanel(element, options = {}) {
   const container = typeof element === 'string' ? document.querySelector(element) : element;
   if (!container) return null;
@@ -54,6 +61,8 @@ export function mountBlockTexturePanel(element, options = {}) {
   let query = '';
   let selectionToken = 0;
   let previewToken = 0;
+  // 本面板应用过的贴图 URL → 方块 ID：动画贴图会被裁成 data URL，只能靠这张表认回来。
+  const appliedUrlIds = new Map();
   let searchTimer = null;
   let observer = null;
   let sentinel = null;
@@ -151,6 +160,35 @@ export function mountBlockTexturePanel(element, options = {}) {
     updatePreview(item, primary);
   };
 
+  // 从材质里的方块贴图反推是哪个方块：先认本面板应用过的 URL，再按贴图文件名回查清单。
+  const deriveBlockId = images => {
+    for (const image of images) {
+      const known = appliedUrlIds.get(image);
+      if (known) return known;
+    }
+    for (const image of images) {
+      const name = blockTextureNameFromUrl(image);
+      if (!name) continue;
+      const hit = catalog.find(block => block.texture === name || block.id === name);
+      if (hit) return hit.id;
+    }
+    return null;
+  };
+
+  // 真实来源是材质：换文字、选内置预设后方块贴图不在了，红框不能还停在上一段文字的选中项。
+  const syncSelection = () => {
+    const images = BLOCK_FACES
+      .map(face => materials[face])
+      .filter(isBlockMaterial)
+      .map(material => material.image);
+    const next = images.length ? deriveBlockId(images) : null;
+    if (next === selectedId) return;
+    selectedId = next;
+    updateSelectedCard();
+    void updateToolbar();
+    notifyState();
+  };
+
   const selectBlock = async item => {
     const token = ++selectionToken;
     selectedId = item.id;
@@ -182,6 +220,7 @@ export function mountBlockTexturePanel(element, options = {}) {
         offsetY: 0,
         blockTexture: true,
       };
+      appliedUrlIds.set(texture.url, item.id);
     }
     materials = next;
     onChange(next);
@@ -328,6 +367,7 @@ export function mountBlockTexturePanel(element, options = {}) {
         nameEn: block.nameEn || block.id,
       }));
       loadingCatalog = false;
+      syncSelection();
       applyFilter();
       void updateToolbar();
       void localizeCatalog(language);
@@ -428,6 +468,7 @@ export function mountBlockTexturePanel(element, options = {}) {
     },
     setMaterials(next) {
       materials = next || materials;
+      if (catalog.length) syncSelection();
       updateSelectedCard();
     },
     dispose() {
