@@ -73,6 +73,24 @@ var createMeshBasicMaterialFromOption = (option, reverseGradient = false, repeat
     return new THREE.MeshBasicMaterial({ color: "#FF0000", ...extra });
   }
 };
+// 原版方块贴图用的是无光照的 MeshBasicMaterial，六面同亮度看不出立体；
+// 按面朝向压暗，模拟 Minecraft 的面向明暗（数值按 sRGB 观感取值）。
+const BLOCK_FACE_SHADE = {
+  front: 1,
+  back: 0.7,
+  up: 0.88,
+  down: 0.58,
+  left: 0.76,
+  right: 0.88
+};
+const isBlockTextureOption = (option) => option?.mode == "image" && (option.blockTexture === true || typeof option.image == "string" && option.image.includes("/textures/block/"));
+var blockFaceExtra = (option, face) => {
+  const shade = BLOCK_FACE_SHADE[face];
+  if (!isBlockTextureOption(option) || !(shade < 1)) return {};
+  return {
+    color: new THREE.Color().setRGB(shade, shade, shade, THREE.SRGBColorSpace)
+  };
+};
 var createCubeMaterial = (materials, boundingBox, globalTextureYOffset) => {
   const totalWidth = boundingBox.max.x - boundingBox.min.x;
   const totalHeight = boundingBox.max.y - boundingBox.min.y;
@@ -82,21 +100,23 @@ var createCubeMaterial = (materials, boundingBox, globalTextureYOffset) => {
   const repeatSide = [totalHeight / totalDepth, 1];
   const offsetSide = [0, globalTextureYOffset];
   return [
-    createMeshBasicMaterialFromOption(materials.right, false, repeatSide, [1, 1], offsetSide),
+    createMeshBasicMaterialFromOption(materials.right, false, repeatSide, [1, 1], offsetSide, blockFaceExtra(materials.right, "right")),
     // 右面
-    createMeshBasicMaterialFromOption(materials.left, false, repeatSide, [1, 1], offsetSide),
+    createMeshBasicMaterialFromOption(materials.left, false, repeatSide, [1, 1], offsetSide, blockFaceExtra(materials.left, "left")),
     // 左面
-    createMeshBasicMaterialFromOption(materials.up, false, repeatUpDown, [1, 1]),
+    createMeshBasicMaterialFromOption(materials.up, false, repeatUpDown, [1, 1], [0, 0], blockFaceExtra(materials.up, "up")),
     // 上面
-    createMeshBasicMaterialFromOption(materials.down, false, repeatUpDown, [1, 1]),
+    createMeshBasicMaterialFromOption(materials.down, false, repeatUpDown, [1, 1], [0, 0], blockFaceExtra(materials.down, "down")),
     // 下面
-    createMeshBasicMaterialFromOption(materials.front, false, repeatFront, [1, 1], offsetSide),
+    createMeshBasicMaterialFromOption(materials.front, false, repeatFront, [1, 1], offsetSide, blockFaceExtra(materials.front, "front")),
     // 前面
-    createMeshBasicMaterialFromOption(materials.back, false, repeatFront, [1, 1], offsetSide)
+    createMeshBasicMaterialFromOption(materials.back, false, repeatFront, [1, 1], offsetSide, blockFaceExtra(materials.back, "back"))
     // 后面
   ];
 };
 export {
+  BLOCK_FACE_SHADE,
+  blockFaceExtra,
   createCubeMaterial,
   createLinePointMaterial,
   createMeshBasicMaterialFromOption,
