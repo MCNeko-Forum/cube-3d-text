@@ -85,7 +85,8 @@ var fontNameTranslationKeys = {
   "\u5B57\u9B42\u7126\u7EFF\u732B\u4F53": "fontNames.zihunJiaolv",
   "Dela Gothic One": "fontNames.delaGothic",
   "Unbounded Sans": "fontNames.unboundedSans",
-  "\u9992\u5934\u9ED1\u4F53": "fontNames.mantouSans"
+  "\u9992\u5934\u9ED1\u4F53": "fontNames.mantouSans",
+  "\u6296\u97F3\u7F8E\u597D\u4F53": "fontNames.douyinSans"
 };
 var getFontDisplayName = (fontName, gLang) => {
   const key = fontNameTranslationKeys[fontName];
@@ -211,6 +212,11 @@ var builtinFontsLicence = {
     tagColor: "success",
     tag: "fontLicence.sil",
     tagTooltip: "fontLicence.mantouTooltip"
+  },
+  "\u6296\u97F3\u7F8E\u597D\u4F53": {
+    tagColor: "success",
+    tag: "fontLicence.sil",
+    tagTooltip: "fontLicence.douyinTooltip"
   }
 };
 export {

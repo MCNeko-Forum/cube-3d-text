@@ -231,5 +231,7 @@
   "yue": "粵语",
   "zh_hans": "简体中文",
   "zh_hant": "繁体中文",
-  "zh_meme": "梗体中文"
+  "zh_meme": "梗体中文",
+  "fontNames.douyinSans": "抖音美好体",
+  "fontLicence.douyinTooltip": "抖音美好体 © 抖音体验设计中心 / ByteDance<br>字证：SIL OFL 1.1，可商用。<br>所自：<a href=\"https://github.com/Bytedance/fonts\" target=\"_blank\">https://github.com/Bytedance/fonts</a>"
 }

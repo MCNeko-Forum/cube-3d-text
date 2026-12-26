@@ -23,4 +23,5 @@ export const remoteFontsMap = {
   "Dela Gothic One": "https://fontsapi.zeoseven.com/744/main/result.css",
   "Unbounded Sans": "https://fontsapi.zeoseven.com/18/main/result.css",
   "馒头黑体": "https://fontsapi.zeoseven.com/745/main/result.css",
+  "抖音美好体": "https://fontsapi.zeoseven.com/84/main/result.css",
 };
