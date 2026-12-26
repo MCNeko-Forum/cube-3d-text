@@ -19,4 +19,8 @@ export const remoteFontsMap = {
   ],
   "Minecraft（原版字体）": "https://cdn.jsdmirror.com/gh/nkqa/3d-totem-generator@main/src/font/minecraft.otf",
   "Unifont ASCII": "https://cdn.jsdmirror.com/gh/nkqa/homepage@main/static/fonts/Unifont.woff2",
+  "字魂焦绿猫体": "https://fontsapi.zeoseven.com/2469/main/result.css",
+  "Dela Gothic One": "https://fontsapi.zeoseven.com/744/main/result.css",
+  "Unbounded Sans": "https://fontsapi.zeoseven.com/18/main/result.css",
+  "馒头黑体": "https://fontsapi.zeoseven.com/745/main/result.css",
 };

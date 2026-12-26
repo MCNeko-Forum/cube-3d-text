@@ -212,6 +212,7 @@
   "shareMaterial": "텍스처 공유",
   "shareMaterialFailed": "공유에 실패했습니다. 잠시 후 다시 시도해 주세요",
   "shareMaterialSuccess": "공유 링크가 복사되었습니다",
+  "siteTitle": "MCNeko 마인크래프트 3D 제목 생성기",
   "spacing": "글자 간격",
   "spacingWidth": "공백 너비",
   "switchToDarkMode": "다크 모드로 전환",
@@ -231,5 +232,13 @@
   "yue": "粵语",
   "zh_hans": "简体中文",
   "zh_hant": "繁體中文",
-  "zh_meme": "梗体中文"
+  "zh_meme": "梗体中文",
+  "fontNames.zihunJiaolv": "자훈 쟈오뤼 마오티",
+  "fontNames.unboundedSans": "무계흑",
+  "fontNames.delaGothic": "Dela Gothic One",
+  "fontNames.mantouSans": "Mantou Sans",
+  "fontLicence.zihunTooltip": "자훈 쟈오뤼 마오티 © 상하이 자훈 네트워크 테크놀로지<br>글꼴 라이선스: 상업적 무료 사용 가능. <a href=\"https://www.izihun.com/\" target=\"_blank\">https://www.izihun.com/</a><br>출처: <a href=\"https://fontsapi.zeoseven.com/2469/main/result.css\" target=\"_blank\">https://fontsapi.zeoseven.com/2469/main/result.css</a>",
+  "fontLicence.unboundedTooltip": "Unbounded Sans (무계흑) © 2022-2023 The Unbounded Sans Project Authors<br>글꼴 라이선스: SIL OFL 1.1, 상업적 사용 가능.<br>출처: <a href=\"https://github.com/NightFurySL2001/unbounded-sans\" target=\"_blank\">https://github.com/NightFurySL2001/unbounded-sans</a>",
+  "fontLicence.delagothicTooltip": "Dela Gothic One © 2020 The Dela Gothic Project Authors<br>글꼴 라이선스: SIL OFL 1.1, 상업적 사용 가능.<br>출처: <a href=\"https://github.com/syakuzen/DelaGothic\" target=\"_blank\">https://github.com/syakuzen/DelaGothic</a>",
+  "fontLicence.mantouTooltip": "Mantou Sans © Mant0u / The Dela Gothic Project<br>글꼴 라이선스: SIL OFL 1.1, 상업적 사용 가능.<br>출처: <a href=\"https://github.com/mant0u0/MantouSans\" target=\"_blank\">https://github.com/mant0u0/MantouSans</a>"
 }

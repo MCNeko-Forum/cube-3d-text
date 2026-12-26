@@ -81,7 +81,11 @@ var fontNameTranslationKeys = {
   "\u971E\u9E5C\u6587\u6977 TC": "fontNames.lxgwWenKai",
   "Monocraft": "fontNames.monocraft",
   "Jigmo": "fontNames.jigmo",
-  "Minecraft\uFF08\u539F\u7248\u5B57\u4F53\uFF09": "fontNames.minecraft"
+  "Minecraft\uFF08\u539F\u7248\u5B57\u4F53\uFF09": "fontNames.minecraft",
+  "\u5B57\u9B42\u7126\u7EFF\u732B\u4F53": "fontNames.zihunJiaolv",
+  "Dela Gothic One": "fontNames.delaGothic",
+  "Unbounded Sans": "fontNames.unboundedSans",
+  "\u9992\u5934\u9ED1\u4F53": "fontNames.mantouSans"
 };
 var getFontDisplayName = (fontName, gLang) => {
   const key = fontNameTranslationKeys[fontName];
@@ -187,6 +191,26 @@ var builtinFontsLicence = {
     tagColor: "orange",
     tag: "fontLicence.netease",
     tagTooltip: "fontLicence.yurukaTooltip"
+  },
+  "\u5B57\u9B42\u7126\u7EFF\u732B\u4F53": {
+    tagColor: "success",
+    tag: "fontLicence.sil",
+    tagTooltip: "fontLicence.zihunTooltip"
+  },
+  "Dela Gothic One": {
+    tagColor: "success",
+    tag: "fontLicence.sil",
+    tagTooltip: "fontLicence.delagothicTooltip"
+  },
+  "Unbounded Sans": {
+    tagColor: "success",
+    tag: "fontLicence.sil",
+    tagTooltip: "fontLicence.unboundedTooltip"
+  },
+  "\u9992\u5934\u9ED1\u4F53": {
+    tagColor: "success",
+    tag: "fontLicence.sil",
+    tagTooltip: "fontLicence.mantouTooltip"
   }
 };
 export {
