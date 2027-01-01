@@ -2183,6 +2183,21 @@ var require_localforage = __commonJS({
 var import_localforage = __toESM(require_localforage(), 1);
 import { FontLoader } from "../vendor/three/FontLoader.js";
 import { remoteFontsMap } from "./remote-fonts.js";
+// 按界面语言切换的 Unifont 区域回退字体（zeoseven 572 号，cn-font-split 按 unicode-range 分片）。
+// 只作缺字回退，不进字体下拉（下拉列表走 shell 的 builtin+remote+custom 合并，不含这里）。
+var UNIFONT_REGIONAL_FONTS = {
+  "Unifont": "https://fontsapi.zeoseven.com/572/main/result.css",
+  "Unifont-T": "https://fontsapi.zeoseven.com/572/t/result.css",
+  "Unifont-JP": "https://fontsapi.zeoseven.com/572/jp/result.css"
+};
+// 简中/文言简体 → main，繁中/粤语/文言 → t，日文 → jp，其余（西文等）→ main。
+function unifontRegionalId() {
+  var lang = "zh_hans";
+  try { lang = typeof window.currentLanguage === "function" ? window.currentLanguage() : lang; } catch (e) { /* i18n 未就绪 */ }
+  if (lang === "ja") return "Unifont-JP";
+  if (lang === "zh_hant" || lang === "yue" || lang === "lzh") return "Unifont-T";
+  return "Unifont";
+}
 
 // cube-static-assets.json
 var cube_static_assets_default = {
@@ -2320,7 +2335,17 @@ function readCustomIndex() {
   }
 }
 function getFontsMap() {
-  return { ...builtinFontsMap, ...remoteFontsMap, ...readCustomIndex() };
+  return { ...builtinFontsMap, ...remoteFontsMap, ...UNIFONT_REGIONAL_FONTS, ...readCustomIndex() };
+}
+// 字体缺字时的回退字体：主字体缺的字符用回退字体渲染。
+// Minecraft 原版 → 当前语言的 Unifont 区域字形；Monocraft / Unifont ASCII → 同样落到区域 Unifont（补全 CJK）。
+function getFontFallbacks() {
+  var regional = unifontRegionalId();
+  return {
+    "Minecraft（原版字体）": regional,
+    "Monocraft": regional,
+    "Unifont ASCII": regional
+  };
 }
 function getBuiltinFontsTextureYOffset() {
   return builtinFontsTextureYOffset;
@@ -2360,10 +2385,6 @@ var liteFontUrls = {
 };
 var fullFonts = {};
 var fullFontLoading = {};
-// 字体缺字时的回退字体：主字体缺的字符用回退字体渲染
-var fontFallbacks = {
-  "Minecraft（原版字体）": "Unifont ASCII"
-};
 async function loadFullFont(fontId, url, loader, onFontFull) {
   try {
     const json = await fetchFontJsonText(url);
@@ -2387,6 +2408,7 @@ async function loadFonts(options) {
   const jobs = [];
   const requestedIds = [...options.fontIds];
   // 需要回退字体的主字体：把回退字体也加入加载列表
+  const fontFallbacks = getFontFallbacks();
   const fallbackIds = [...new Set(requestedIds.flatMap((fontId) => {
     const fb = fontFallbacks[fontId];
     return fb && fontsMap[fb] && !requestedIds.includes(fb) ? [fb] : [];
@@ -2482,7 +2504,7 @@ var storeCustomFontData = (key, json) => customFontsStore.setItem(key, json);
 var removeCustomFontData = (key) => customFontsStore.removeItem(key);
 export {
   convertFontFileToJson,
-  fontFallbacks,
+  getFontFallbacks,
   getBuiltinFontsTextureYOffset,
   getFontsMap,
   loadFonts,

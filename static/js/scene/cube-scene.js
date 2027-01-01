@@ -2,7 +2,7 @@ import * as THREE from '../vendor/three/three.module.js';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
 import { createSpacedTextGeometry, createSpacedTextGeometryOutline, createTextShapes2D } from './text-geometry.js';
 import { createCubeMaterial, createMeshBasicMaterialFromOption } from './text-material.js';
-import { loadFonts, fontFallbacks } from './font-bridge.js';
+import { loadFonts, getFontFallbacks } from './font-bridge.js';
 import { renderTitlePng } from './render-title-png.js';
 import { gLang } from '../i18n/index.js';
 
@@ -374,8 +374,9 @@ export class CubeScene {
       const weightKey = Number.isFinite(requestedWeight) && requestedWeight > 0 ? `${fontId}#${requestedWeight}` : null;
       const font = this.fonts.get(weightKey) || this.fonts.get(fontId);
       if (!font) continue;
-      // 主字体缺字时用配置的回退字体（如 Minecraft 原版字体 → Unifont ASCII）
-      const fallbackId = fontFallbacks[fontId];
+      // 主字体缺字时用配置的回退字体（Minecraft 原版 / Monocraft / Unifont ASCII → 当前语言的 Unifont 区域字形）。
+      // 每次渲染都重新解析，语言切换后立即生效，无需重载字体。
+      const fallbackId = getFontFallbacks()[fontId];
       const fallbackFont = fallbackId ? this.fonts.get(fallbackId) : null;
       const geometry = createSpacedTextGeometry({
         text: item.content,
