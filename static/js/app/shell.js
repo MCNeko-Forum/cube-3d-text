@@ -684,6 +684,101 @@ function setupInputBlurOnOutsidePointer() {
   }, true);
 }
 
+// 移动端软键盘弹出后视口只剩一半高度，整块吸顶的预览区（≈400px）会把聚焦的输入框整个盖住，
+// 浏览器把它滚进可视区后反而落在预览区后面，看起来就是“输入框跑到看不见的地方”。
+// 这里在编辑期间给 body 加 is-editing（app.css 据此把预览区压成小缩略图），并把输入框滚到真正的可视区中间；
+// 软键盘收起（焦点可能还留在输入框里）或视口变化时立刻恢复原状并校正位置。
+function setupMobileKeyboardReveal() {
+  const media = window.matchMedia('(max-width: 720px)');
+  const KEYBOARD_MIN_HEIGHT = 80; // 软键盘至少占这么高；地址栏伸缩这种几十像素的变化不算
+  const NON_TEXT_INPUT_TYPES = new Set(['range', 'file', 'color', 'checkbox', 'radio', 'button', 'submit', 'reset', 'hidden', 'image']);
+  const isEditable = el => {
+    if (!(el instanceof Element)) return false;
+    if (el.localName === 'input') return !NON_TEXT_INPUT_TYPES.has(el.type);
+    return el.matches('mdui-text-field, textarea, [contenteditable="true"], [contenteditable=""]');
+  };
+  const activeEditable = () => (isEditable(document.activeElement) ? document.activeElement : null);
+  const viewHeight = () => window.visualViewport?.height ?? window.innerHeight;
+
+  // 没有软键盘时的可视高度基线：键盘弹出后可视高度明显小于它，收起后回到它。
+  // 用它判断“键盘还开着没”而不是只看焦点——点系统键盘的收起按钮时焦点仍留在输入框上。
+  let restingHeight = viewHeight();
+  window.addEventListener('orientationchange', () => {
+    setTimeout(() => { restingHeight = viewHeight(); }, 400);
+  });
+
+  // 让 el 完整落在可视区里：可视区取 visualViewport（有软键盘时比 innerHeight 小），
+  // 顶部还要让开顶栏和仍处于吸顶状态的预览区，否则滚进去也还是被它们盖着。
+  const reveal = el => {
+    if (!isEditable(el)) return;
+    const rect = el.getBoundingClientRect();
+    if (!rect.height) return;
+    const viewport = window.visualViewport;
+    const viewTop = viewport?.offsetTop ?? 0;
+    const viewBottom = viewTop + (viewport?.height ?? window.innerHeight);
+    const topbar = query('.topbar');
+    const preview = query('.preview-column');
+    let obstructBottom = topbar ? topbar.getBoundingClientRect().bottom : 0;
+    if (preview && getComputedStyle(preview).position === 'sticky') {
+      obstructBottom = Math.max(obstructBottom, preview.getBoundingClientRect().bottom);
+    }
+    const safeTop = Math.max(viewTop, obstructBottom) + 8;
+    const safeBottom = viewBottom - 8;
+    if (rect.top >= safeTop && rect.bottom <= safeBottom) return;
+    const space = safeBottom - safeTop;
+    const targetTop = space > rect.height ? safeTop + (space - rect.height) / 2 : safeTop;
+    window.scrollBy(0, rect.top - targetTop);
+  };
+
+  let frame = 0;
+  const scheduleReveal = el => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => reveal(el ?? activeEditable()));
+  };
+
+  let editing = false;
+  let keyboardSeen = false; // 本次聚焦是否真的观察到软键盘弹出
+  let lastEditing = null;
+  const syncEditing = () => {
+    const el = activeEditable();
+    const shrunk = viewHeight() < restingHeight - KEYBOARD_MIN_HEIGHT;
+    if (shrunk) keyboardSeen = true;
+    // 键盘收起（可视高度回到基线）后即使焦点还在输入框里，也立刻退出编辑态；
+    // 个别观察不到视口变化的浏览器，仍沿用“聚焦即编辑态”。
+    const next = media.matches && !!el && (!keyboardSeen || shrunk);
+    const stopped = editing && !next;
+    if (next) lastEditing = el;
+    editing = next;
+    document.body.classList.toggle('is-editing', next);
+    return { el: next ? el : null, stopped };
+  };
+  const settle = () => {
+    const { el, stopped } = syncEditing();
+    if (el) scheduleReveal(el);
+    // 预览区恢复原尺寸后，别让刚编辑的输入框正好被它盖住
+    else if (stopped && lastEditing) scheduleReveal(lastEditing);
+  };
+
+  document.addEventListener('focusin', () => {
+    keyboardSeen = false;
+    settle();
+  });
+  document.addEventListener('focusout', () => {
+    // focusout 触发时 activeElement 还没切完，下一帧再看是否真的离开了输入框
+    requestAnimationFrame(() => {
+      keyboardSeen = false;
+      settle();
+    });
+  });
+  const onViewportChange = () => {
+    const height = viewHeight();
+    if (height > restingHeight) restingHeight = height;
+    settle();
+  };
+  window.addEventListener('resize', onViewportChange);
+  window.visualViewport?.addEventListener('resize', onViewportChange);
+}
+
 // 工具按钮按实际可用宽度逐级缩略：完整文字 → 简短文字 → 单图标。
 function setupToolbarLabelMode() {
   const toolbar = query('#canvas-toolbar');
@@ -932,6 +1027,7 @@ async function init() {
   setupToolbar();
   setupToolbarLabelMode();
   setupInputBlurOnOutsidePointer();
+  setupMobileKeyboardReveal();
   await Promise.all([
     setupSettingsPanel(),
     setupPresets(),

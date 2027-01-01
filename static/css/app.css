@@ -180,17 +180,19 @@ a { color: rgb(var(--mdui-color-primary)); }
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;
   gap: 22px;
-  align-items: start;
+  /* 两栏等高：行高取两列中较高的一列，另一列跟着撑满 */
+  align-items: stretch;
 }
 .workspace > * { min-width: 0; }
 .preview-column {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  /* 只有 stage 一张卡片：一行撑满整列，不再留多出来的 auto 空行 + gap */
+  grid-template-rows: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
   position: sticky;
   top: 88px;
-  align-self: start;
+  align-self: stretch;
 }
 .preview-column > .stage {
   display: flex;
@@ -206,8 +208,12 @@ a { color: rgb(var(--mdui-color-primary)); }
   max-width: 100%;
 }
 @media (min-width: 721px) {
-  .right {
+  /* 预览列和右栏共用同一个高度上限：右栏内容少时两列一起变矮，
+     内容多时两列一起顶到视口底部并等高（画布由 flex 撑开，见 .preview-column .canvas-wrap） */
+  .preview-column, .right {
     max-height: calc(100vh - 88px - 36px);
+  }
+  .right {
     overflow-y: auto;
     /* 面板滚到底后继续滚动应带动整个页面，而不是把滚动锁在面板内 */
     overscroll-behavior-y: auto;
@@ -719,6 +725,13 @@ mdui-button:not(:defined) {
     z-index: 5;
     background: rgb(var(--mdui-color-background, 28, 27, 31));
   }
+  /* 软键盘弹出后视口只剩一半高度，整块吸顶预览区会把正在输入的控件整个盖在下面。
+     输入框聚焦期间（shell.js 切换 body.is-editing）预览区继续吸顶可见，但压成 16:9 小缩略图
+     （收起恢复横幅和工具栏），把剩下的高度让给正在编辑的控件；选项卡此时不吸顶，不占位置。 */
+  body.is-editing .restore-banner,
+  body.is-editing .canvas-toolbar { display: none; }
+  body.is-editing .canvas-wrap { align-self: center; width: auto; height: 96px; aspect-ratio: 16 / 9; }
+  body.is-editing .right .mobile-tabs { position: static; }
   .right > .panel {
     flex: 0 0 auto;
     min-height: 0;
